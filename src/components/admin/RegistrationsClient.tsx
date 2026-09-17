@@ -381,9 +381,13 @@ export function RegistrationsClient({
           }
         />
       ) : (
-        <Table>
+        // Wide enough that the columns are readable rather than squeezed — an
+        // email wrapped over four lines is not "visible". Below `sm` the table
+        // stacks into cards, where a min-width would force a sideways scroll,
+        // so it only applies from `sm` up.
+        <Table className="sm:min-w-[1080px]">
           <caption className="sr-only">
-            Registrations, with review actions and admin-only contact details.
+            Registrations, with review actions and contact details.
           </caption>
           <TableHead>
             <tr>
@@ -400,10 +404,13 @@ export function RegistrationsClient({
               </TableHeaderCell>
               <TableHeaderCell>Player</TableHeaderCell>
               <TableHeaderCell>Partner / team</TableHeaderCell>
-              <TableHeaderCell>Skill level</TableHeaderCell>
+              <TableHeaderCell className="w-[13rem]">Contact &amp; emergency</TableHeaderCell>
+              <TableHeaderCell className="w-[11rem]">Notes</TableHeaderCell>
               <TableHeaderCell>Status</TableHeaderCell>
               <TableHeaderCell>Payment</TableHeaderCell>
-              <TableHeaderCell className="text-right">Review</TableHeaderCell>
+              <TableHeaderCell className="sticky right-0 z-10 bg-[#f1ecfb] text-right">
+                Review
+              </TableHeaderCell>
             </tr>
           </TableHead>
           <TableBody>
@@ -417,7 +424,14 @@ export function RegistrationsClient({
               const mainRow = (
                 <TableRow
                   key={row.id}
-                  className={cn(isSelected && 'bg-[var(--color-brand-pink-light)]/40')}
+                  // An explicit background so the pinned Review column can
+                  // inherit it — without one the rows behind would show
+                  // through as the table scrolls under it.
+                  className={cn(
+                    isSelected
+                      ? 'bg-[var(--color-brand-pink-light)]/40 sm:bg-[#fdeef4]'
+                      : 'sm:bg-white',
+                  )}
                 >
                   <TableCell className="sm:w-10">
                     <label className="flex items-center gap-2">
@@ -446,6 +460,12 @@ export function RegistrationsClient({
                           {row.nickname ? `“${row.nickname}” · ` : ''}
                           {row.divisionName}
                         </span>
+                        {/* Skill used to be its own column. It is one word, and
+                            giving it a full column was pushing the status and
+                            payment columns off the side of the table. */}
+                        <span className="block text-xs font-bold capitalize text-[var(--color-brand-lilac-dark)]">
+                          {row.skillLevel ?? 'Skill not given'}
+                        </span>
                         <span className="block text-[0.68rem] text-[var(--color-ink-muted)]">
                           Registered {formatAdminDate(row.createdAt)}
                         </span>
@@ -468,12 +488,66 @@ export function RegistrationsClient({
                       </span>
                     )}
                   </TableCell>
-                  <TableCell label="Skill level">
+                  {/* Contact details and the note used to sit behind "Show
+                      details", which meant the two things an organiser reaches
+                      for most — how do I call this player, and who do I call if
+                      they go over on an ankle — took a click each and could
+                      only be read one player at a time. */}
+                  <TableCell label="Contact & emergency">
                     <span className="text-left">
-                      <span className="block font-bold capitalize text-[var(--color-plum)]">
-                        {row.skillLevel ?? '—'}
+                      {row.email ? (
+                        <a
+                          href={`mailto:${row.email}`}
+                          className="block text-xs break-words underline decoration-dotted underline-offset-2 hover:text-[var(--color-brand-pink-dark)]"
+                        >
+                          {row.email}
+                        </a>
+                      ) : (
+                        <span className="block text-xs text-[var(--color-ink-muted)]">No email</span>
+                      )}
+                      {row.phone ? (
+                        <a
+                          href={`tel:${row.phone}`}
+                          className="mt-0.5 block text-xs whitespace-nowrap underline decoration-dotted underline-offset-2 hover:text-[var(--color-brand-pink-dark)]"
+                        >
+                          {row.phone}
+                        </a>
+                      ) : (
+                        <span className="mt-0.5 block text-xs text-[var(--color-ink-muted)]">
+                          No phone
+                        </span>
+                      )}
+                      {/* The person to ring if they go over on an ankle. Kept
+                          in the same cell as their own number so the table
+                          stays narrow enough to read without scrolling. */}
+                      <span className="mt-1 block border-t border-dashed border-[var(--color-brand-lilac-light)] pt-1 text-[0.68rem] text-[var(--color-ink-muted)]">
+                        <span className="font-bold uppercase">ICE</span>{' '}
+                        {row.emergencyContactName ?? 'none given'}
+                        {row.emergencyContactPhone && (
+                          <a
+                            href={`tel:${row.emergencyContactPhone}`}
+                            className="block whitespace-nowrap underline decoration-dotted underline-offset-2 hover:text-[var(--color-brand-pink-dark)]"
+                          >
+                            {row.emergencyContactPhone}
+                          </a>
+                        )}
                       </span>
                     </span>
+                  </TableCell>
+                  <TableCell label="Notes">
+                    {row.notes ? (
+                      // Clamped rather than truncated to one line: most notes
+                      // are a sentence, and the expander below carries the rest
+                      // for the occasional essay.
+                      <span
+                        title={row.notes}
+                        className="block max-w-[16rem] text-left text-xs [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:3] overflow-hidden"
+                      >
+                        {row.notes}
+                      </span>
+                    ) : (
+                      <span className="block text-left text-xs text-[var(--color-ink-muted)]">—</span>
+                    )}
                   </TableCell>
                   <TableCell label="Status">
                     <Badge
@@ -502,7 +576,14 @@ export function RegistrationsClient({
                       </span>
                     </span>
                   </TableCell>
-                  <TableCell label="Review" className="sm:text-right">
+                  {/* Pinned to the right edge: the table is wide enough to
+                      scroll on a laptop, and the review buttons are the whole
+                      point of the page — they must not be the thing that
+                      scrolls out of reach. */}
+                  <TableCell
+                    label="Review"
+                    className="sm:sticky sm:right-0 sm:z-10 sm:bg-inherit sm:text-right sm:shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.12)]"
+                  >
                     <span className="flex flex-nowrap justify-end gap-1">
                       <ActionButton
                         label="Approve"
@@ -536,7 +617,14 @@ export function RegistrationsClient({
                         onClick={() => applyStatus([row], 'pending')}
                       />
                       <ActionButton
-                        label={isOpen ? 'Hide details' : 'Show details'}
+                        // Contact details are columns now, so this is no longer
+                        // "show the hidden fields" — it is the full note and
+                        // the delete.
+                        label={
+                          isOpen
+                            ? 'Close'
+                            : `More — full note and delete, for ${row.playerName}`
+                        }
                         tone="details"
                         expanded={isOpen}
                         onClick={() => setExpanded(isOpen ? null : row.id)}
@@ -551,37 +639,23 @@ export function RegistrationsClient({
                   key={`${row.id}-details`}
                   className="sm:bg-[var(--color-brand-lilac-light)]/25"
                 >
-                  <TableCell colSpan={7} className="sm:px-4 sm:py-3">
+                  <TableCell colSpan={8} className="sm:px-4 sm:py-3">
                     <div className="w-full text-left text-sm">
-                      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">
+                      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase text-[var(--color-ink-muted)]">
                         <ShuttlecockIcon size={14} aria-hidden="true" />
-                        Admin-only contact details — {row.playerName}
+                        {row.playerName}
                       </p>
-                      <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-3 lg:grid-cols-5">
+                      <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2">
                         <div>
-                          <dt className="text-xs text-[var(--color-ink-muted)]">Email</dt>
-                          <dd className="break-words">{row.email ?? '—'}</dd>
+                          <dt className="text-xs text-[var(--color-ink-muted)]">Anything they told us</dt>
+                          <dd className="whitespace-pre-wrap">{row.notes ?? 'Nothing noted.'}</dd>
                         </div>
                         <div>
-                          <dt className="text-xs text-[var(--color-ink-muted)]">Phone</dt>
-                          <dd>{row.phone ?? '—'}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-xs text-[var(--color-ink-muted)]">
-                            Emergency contact
-                          </dt>
-                          <dd>{row.emergencyContactName ?? '—'}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-xs text-[var(--color-ink-muted)]">Emergency phone</dt>
-                          <dd>{row.emergencyContactPhone ?? '—'}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-xs text-[var(--color-ink-muted)]">Notes</dt>
-                          <dd>{row.notes ?? '—'}</dd>
+                          <dt className="text-xs text-[var(--color-ink-muted)]">Entered</dt>
+                          <dd>{formatAdminDate(row.createdAt)}</dd>
                         </div>
                       </dl>
-                      {/* Sits behind "Show details" rather than beside the
+                      {/* Sits behind the expander rather than beside the
                           review buttons: deleting is not a fourth way to
                           review somebody, and it should not be one slip of
                           the thumb away from "Reject". */}

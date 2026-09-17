@@ -111,6 +111,39 @@ const DEMO_USERS: ManagedUser[] = [
     email: 'olivia@sundaysmashers.example',
     roles: ['player'],
   },
+  // The ids below are deliberately the demo *registration* player ids, so the
+  // "Tournament entry" column has something to show. Without them every demo
+  // account reads "Not entered" and the column looks broken rather than
+  // informative — the accounts above are organisers, who genuinely have not
+  // entered.
+  {
+    id: 'm-tinsel-p1',
+    fullName: 'Aroha Ngata',
+    nickname: null,
+    email: 'aroha@sundaysmashers.example',
+    roles: ['player'],
+  },
+  {
+    id: 'm-gable-p1',
+    fullName: 'Sione Taufa',
+    nickname: 'Siozy',
+    email: 'sione@sundaysmashers.example',
+    roles: ['player'],
+  },
+  {
+    id: 'free-0',
+    fullName: 'Rangi Waaka',
+    nickname: null,
+    email: 'rangi@sundaysmashers.example',
+    roles: ['player'],
+  },
+  {
+    id: 'rejected-1',
+    fullName: 'Yusuf Demir',
+    nickname: null,
+    email: 'yusuf@sundaysmashers.example',
+    roles: ['player'],
+  },
 ]
 
 /**

@@ -1,5 +1,14 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
+  countEntered,
+  entryFor,
+  filterPeopleByEntry,
+  indexEntriesByPlayer,
+  NO_ENTRY,
+  PEOPLE_ENTRY_FILTERS,
+  PERSON_ENTRY_LABELS,
+  type PersonEntryInput,
   type TournamentDetails,
   describeLiveStatus,
   diffLiveStatus,
@@ -1091,5 +1100,145 @@ describe('normalisePrizes and the per-pair to per-player rebase', () => {
     )
     const twice = normalisePrizes(once, fallback)
     expect(twice.divisionPrizes).toEqual(once.divisionPrizes)
+  })
+})
+
+// ---------------------------------------------------------------------------
+
+const ENTRIES: PersonEntryInput[] = [
+  { playerId: 'u1', status: 'approved', divisionName: "Men's Doubles" },
+  { playerId: 'u2', status: 'pending', divisionName: "Women's Doubles" },
+]
+
+describe('who has entered the tournament', () => {
+  it('summarises each player by their entry', () => {
+    const index = indexEntriesByPlayer(ENTRIES)
+    expect(entryFor(index, 'u1')).toEqual({ state: 'approved', divisionName: "Men's Doubles" })
+    expect(entryFor(index, 'u2').state).toBe('pending')
+  })
+
+  it('reports an account with no entry rather than undefined', () => {
+    const index = indexEntriesByPlayer(ENTRIES)
+    expect(entryFor(index, 'u3')).toEqual(NO_ENTRY)
+    expect(PERSON_ENTRY_LABELS[entryFor(index, 'u3').state]).toBe('Not entered')
+  })
+
+  it('copes with no entries loaded at all', () => {
+    expect(entryFor(indexEntriesByPlayer(), 'u1').state).toBe('none')
+    expect(indexEntriesByPlayer([]).size).toBe(0)
+  })
+
+  it('keeps the most meaningful entry when somebody has two', () => {
+    const index = indexEntriesByPlayer([
+      { playerId: 'u1', status: 'rejected', divisionName: "Women's Doubles" },
+      { playerId: 'u1', status: 'approved', divisionName: "Men's Doubles" },
+    ])
+    expect(entryFor(index, 'u1')).toEqual({ state: 'approved', divisionName: "Men's Doubles" })
+  })
+
+  it('does not let a later weaker entry overwrite a stronger one', () => {
+    const index = indexEntriesByPlayer([
+      { playerId: 'u1', status: 'approved', divisionName: "Men's Doubles" },
+      { playerId: 'u1', status: 'pending', divisionName: "Women's Doubles" },
+    ])
+    expect(entryFor(index, 'u1').state).toBe('approved')
+  })
+
+  it('counts the field without the people who are not playing', () => {
+    const index = indexEntriesByPlayer([
+      ...ENTRIES,
+      { playerId: 'u3', status: 'rejected', divisionName: "Men's Doubles" },
+    ])
+    // u1 approved + u2 pending. u3 was rejected and is not in the field.
+    expect(countEntered(USERS, index)).toBe(2)
+  })
+
+  it('counts nobody when nobody has entered', () => {
+    expect(countEntered(USERS, indexEntriesByPlayer([]))).toBe(0)
+  })
+})
+
+describe('filterPeopleByEntry', () => {
+  const index = indexEntriesByPlayer(ENTRIES)
+
+  it('leaves the list alone on "all"', () => {
+    expect(filterPeopleByEntry(USERS, index, 'all')).toHaveLength(3)
+  })
+
+  it('narrows to people in the tournament', () => {
+    expect(filterPeopleByEntry(USERS, index, 'entered').map((u) => u.id)).toEqual(['u1', 'u2'])
+  })
+
+  it('narrows to the people still to chase', () => {
+    expect(filterPeopleByEntry(USERS, index, 'not-entered').map((u) => u.id)).toEqual(['u3'])
+  })
+
+  it('treats a rejected entry as not in the tournament', () => {
+    const rejected = indexEntriesByPlayer([
+      { playerId: 'u1', status: 'rejected', divisionName: "Men's Doubles" },
+    ])
+    expect(filterPeopleByEntry(USERS, rejected, 'entered')).toHaveLength(0)
+  })
+
+  it('offers every filter exactly once', () => {
+    expect(PEOPLE_ENTRY_FILTERS.map((f) => f.value)).toEqual(['all', 'entered', 'not-entered'])
+  })
+
+  it('returns a copy, so callers cannot mutate the source list', () => {
+    const copy = filterPeopleByEntry(USERS, index, 'all')
+    copy.pop()
+    expect(USERS).toHaveLength(3)
+  })
+})
+
+describe('people and roles reads as a table', () => {
+  const roles = readFileSync('src/components/settings/RolesManager.tsx', 'utf8')
+
+  it('lays the people out in a real table rather than stacked cards', () => {
+    expect(roles).toContain('<TableHeaderCell>Person</TableHeaderCell>')
+    expect(roles).toContain('>Email</TableHeaderCell>')
+    expect(roles).toContain('<TableHeaderCell>Tournament entry</TableHeaderCell>')
+    expect(roles).toContain('>Roles</TableHeaderCell>')
+  })
+
+  it('shows the entry state against each person', () => {
+    expect(roles).toContain('PERSON_ENTRY_LABELS[entry.state]')
+    expect(roles).toContain('indexEntriesByPlayer')
+  })
+
+  it('offers the entered / not-entered filter', () => {
+    expect(roles).toContain('PEOPLE_ENTRY_FILTERS.map')
+    expect(roles).toContain('filterPeopleByEntry')
+  })
+})
+
+describe('registrations show their contact details inline', () => {
+  const client = readFileSync('src/components/admin/RegistrationsClient.tsx', 'utf8')
+
+  it('gives contact details and notes their own columns', () => {
+    expect(client).toContain('Contact &amp; emergency')
+    expect(client).toContain('>Notes</TableHeaderCell>')
+    // Skill folded into the player cell rather than holding a column of its
+    // own, which is what made room for status and payment to stay on screen.
+    expect(client).not.toContain('<TableHeaderCell>Skill level</TableHeaderCell>')
+    expect(client).toContain("{row.skillLevel ?? 'Skill not given'}")
+  })
+
+  it('makes the phone numbers and email addresses actionable', () => {
+    expect(client).toContain('href={`mailto:${row.email}`}')
+    expect(client).toContain('href={`tel:${row.phone}`}')
+    expect(client).toContain('href={`tel:${row.emergencyContactPhone}`}')
+  })
+
+  it('spans the expanded panel across every column', () => {
+    // Eight columns now; a stale colSpan leaves the panel short and the table
+    // visibly ragged.
+    const headers = client.match(/<TableHeaderCell/g) ?? []
+    expect(headers).toHaveLength(8)
+    expect(client).toContain('colSpan={8}')
+  })
+
+  it('pins the review buttons so they cannot scroll out of reach', () => {
+    expect(client).toContain('sm:sticky sm:right-0')
   })
 })

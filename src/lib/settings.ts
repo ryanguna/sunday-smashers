@@ -32,7 +32,7 @@ import {
   REGISTRATION_CLOSES_AT,
   TOURNAMENT_DATE,
 } from './tournament'
-import type { DivisionGender } from './supabase/types'
+import type { DivisionGender, RegistrationStatus } from './supabase/types'
 
 // ---------------------------------------------------------------------------
 // Stages
@@ -1273,6 +1273,114 @@ export function searchUsers(users: readonly ManagedUser[], query: string): Manag
       .toLowerCase()
       .includes(needle),
   )
+}
+
+// ---------------------------------------------------------------------------
+// Tournament entry, shown alongside roles
+// ---------------------------------------------------------------------------
+
+/**
+ * Where somebody stands with the tournament itself, as opposed to what they
+ * are allowed to do in the console.
+ *
+ * `none` is its own state rather than a null: an account that has signed up
+ * but never entered is the single most useful thing to spot on the people
+ * list — those are the players to chase before the draw closes.
+ */
+export type PersonEntryState = RegistrationStatus | 'none'
+
+export interface PersonEntry {
+  state: PersonEntryState
+  divisionName: string | null
+}
+
+export const PERSON_ENTRY_LABELS: Record<PersonEntryState, string> = {
+  approved: 'Approved',
+  pending: 'Pending',
+  waitlisted: 'Waitlisted',
+  rejected: 'Rejected',
+  none: 'Not entered',
+}
+
+export const NO_ENTRY: PersonEntry = { state: 'none', divisionName: null }
+
+/**
+ * The minimum an entry has to carry to be summarised here.
+ *
+ * Structural rather than importing `AdminRegistration`, so the settings module
+ * stays independent of the registrations workbench.
+ */
+export interface PersonEntryInput {
+  playerId: string
+  status: RegistrationStatus
+  divisionName: string
+}
+
+/**
+ * Ranked so that the most meaningful entry wins when somebody has more than
+ * one. A player who was rejected in one division and approved in another is,
+ * for the purposes of this list, approved.
+ */
+const ENTRY_RANK: Record<RegistrationStatus, number> = {
+  approved: 0,
+  pending: 1,
+  waitlisted: 2,
+  rejected: 3,
+}
+
+export function indexEntriesByPlayer(
+  entries: readonly PersonEntryInput[] = []
+): Map<string, PersonEntry> {
+  const index = new Map<string, PersonEntry>()
+  for (const entry of entries) {
+    const existing = index.get(entry.playerId)
+    if (existing && existing.state !== 'none' && ENTRY_RANK[existing.state] <= ENTRY_RANK[entry.status]) {
+      continue
+    }
+    index.set(entry.playerId, { state: entry.status, divisionName: entry.divisionName })
+  }
+  return index
+}
+
+export function entryFor(index: Map<string, PersonEntry>, userId: string): PersonEntry {
+  return index.get(userId) ?? NO_ENTRY
+}
+
+/**
+ * How many people on the list are actually in the tournament.
+ *
+ * Rejected entries do not count: that person is not playing, so counting them
+ * would overstate the field an organiser is trying to size.
+ */
+export function countEntered(
+  users: readonly ManagedUser[],
+  index: Map<string, PersonEntry>
+): number {
+  return users.filter((user) => {
+    const state = entryFor(index, user.id).state
+    return state !== 'none' && state !== 'rejected'
+  }).length
+}
+
+export type PeopleEntryFilter = 'all' | 'entered' | 'not-entered'
+
+export const PEOPLE_ENTRY_FILTERS: { value: PeopleEntryFilter; label: string }[] = [
+  { value: 'all', label: 'Everyone' },
+  { value: 'entered', label: 'In the tournament' },
+  { value: 'not-entered', label: 'Not entered yet' },
+]
+
+export function filterPeopleByEntry(
+  users: readonly ManagedUser[],
+  index: Map<string, PersonEntry>,
+  filter: PeopleEntryFilter
+): ManagedUser[] {
+  if (filter === 'all') return [...users]
+  return users.filter((user) => {
+    const state = entryFor(index, user.id).state
+    const entered = state !== 'none' && state !== 'rejected'
+    return filter === 'entered' ? entered : !entered
+  })
 }
 
 export function countRole(users: readonly ManagedUser[], role: AssignableRole): number {

@@ -1,23 +1,56 @@
 'use client'
 
 import { useMemo, useState, useTransition } from 'react'
-import { Badge, Button, Confetti, EmptyState } from '@/components/ui'
+import {
+  Badge,
+  Button,
+  Confetti,
+  EmptyState,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '@/components/ui'
 import { TextField } from '@/components/auth'
 import { MedalIcon, ShuttlecockIcon, SparkleIcon } from '@/components/icons'
 import {
   analyseRoleChange,
   ASSIGNABLE_ROLES,
+  countEntered,
   countRole,
+  entryFor,
+  filterPeopleByEntry,
+  indexEntriesByPlayer,
+  PEOPLE_ENTRY_FILTERS,
+  PERSON_ENTRY_LABELS,
   ROLE_BLURBS,
   ROLE_LABELS,
   searchUsers,
   type AssignableRole,
   type ManagedUser,
+  type PeopleEntryFilter,
+  type PersonEntryState,
 } from '@/lib/settings'
+import { initials } from '@/lib/admin'
 import type { AdminRegistration } from '@/lib/admin'
 import { analysePersonDeletion } from '@/lib/admin-delete'
 import { DeleteConfirmDialog } from '@/components/admin/DeleteConfirmDialog'
 import { SettingsCard, StatPill } from './Chrome'
+
+/**
+ * Colours the entry badge. "Not entered" is deliberately the loud one — an
+ * account with no entry is the thing an organiser is scanning the list for,
+ * not a neutral absence.
+ */
+const ENTRY_BADGE: Record<PersonEntryState, 'approved' | 'pending' | 'info' | 'forfeit' | 'unpaid'> = {
+  approved: 'approved',
+  pending: 'pending',
+  waitlisted: 'info',
+  rejected: 'forfeit',
+  none: 'unpaid',
+}
 
 export interface RoleUpdateResult {
   ok: boolean
@@ -84,7 +117,27 @@ export function RolesManager({
   const [removing, setRemoving] = useState<ManagedUser | null>(null)
   const [, startTransition] = useTransition()
 
-  const results = useMemo(() => searchUsers(users, query), [users, query])
+  const [entryFilter, setEntryFilter] = useState<PeopleEntryFilter>('all')
+
+  // Keyed by player id, which is the same id as the account: an entry is made
+  // by a signed-in player, so `registration.playerId` and `user.id` are the
+  // same person.
+  const entries = useMemo(
+    () =>
+      indexEntriesByPlayer(
+        (registrations ?? []).map((row) => ({
+          playerId: row.playerId,
+          status: row.status,
+          divisionName: row.divisionName,
+        })),
+      ),
+    [registrations],
+  )
+  const results = useMemo(
+    () => filterPeopleByEntry(searchUsers(users, query), entries, entryFilter),
+    [users, query, entries, entryFilter],
+  )
+  const entered = useMemo(() => countEntered(users, entries), [users, entries])
   const actorId = currentUserId ?? ''
 
   function toggle(user: ManagedUser, role: AssignableRole) {
@@ -256,10 +309,15 @@ export function RolesManager({
 
       <SettingsCard
         title="People"
-        description="Search by name, nickname, email or role."
+        description="Everyone with an account, whether they have entered the tournament, and what they can do here."
         icon={<ShuttlecockIcon size={20} />}
         tone="mint"
-        meta={<Badge status="info">{results.length} shown</Badge>}
+        meta={
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Badge status="approved">{entered} in the tournament</Badge>
+            <Badge status="info">{results.length} shown</Badge>
+          </span>
+        }
       >
         <TextField
           label="Search people"
@@ -269,127 +327,199 @@ export function RolesManager({
           placeholder="e.g. Nadia, tabulator, @example.com"
         />
 
+        <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by tournament entry">
+          {PEOPLE_ENTRY_FILTERS.map((option) => (
+            <Button
+              key={option.value}
+              type="button"
+              size="sm"
+              variant={entryFilter === option.value ? 'primary' : 'secondary'}
+              aria-pressed={entryFilter === option.value}
+              onClick={() => setEntryFilter(option.value)}
+            >
+              {option.label}
+            </Button>
+          ))}
+        </div>
+
         {results.length === 0 ? (
           <EmptyState
             icon={<SparkleIcon size={32} aria-hidden="true" />}
             title="Nobody matches that"
-            description="Try a shorter search — or check they have finished onboarding."
+            description="Try a shorter search, clear the entry filter — or check they have finished onboarding."
           />
         ) : (
-          <ul className="space-y-3">
-            {results.map((user) => {
-              const isSelf = user.id === actorId
-              return (
-                <li
-                  key={user.id}
-                  className="rounded-[var(--radius-md)] border border-[var(--color-brand-lilac-light)] bg-white p-3.5"
-                >
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="font-[family-name:var(--font-heading)] font-bold text-[var(--color-plum)]">
-                        {user.fullName}
-                        {user.nickname && (
-                          <span className="ml-1.5 font-normal text-[var(--color-ink-muted)]">
-                            “{user.nickname}”
-                          </span>
-                        )}
-                        {isSelf && (
-                          <Badge status="live" className="ml-2 align-middle">
-                            You
-                          </Badge>
-                        )}
-                      </p>
-                      <p className="text-sm text-[var(--color-ink-muted)]">
-                        {/* The old fallback said the address was "hidden — lives
-                            in Supabase auth", which stopped being true when
-                            migration 0007 mirrored it onto `profiles`. It was
-                            showing for everyone, so it read as a policy rather
-                            than the genuinely-missing case it now marks. */}
-                        {user.email ?? 'No email on record'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    {ASSIGNABLE_ROLES.map((role) => {
-                      const has = user.roles.includes(role)
-                      const action = has ? 'revoke' : 'grant'
-                      const verdict = analyseRoleChange({
-                        actorUserId: actorId,
-                        targetUserId: user.id,
-                        role,
-                        action,
-                        users,
-                      })
-                      const key = `${user.id}:${role}`
-                      const blocked = !verdict.allowed && has
-
-                      return (
-                        <Button
-                          key={role}
-                          type="button"
-                          size="sm"
-                          variant={has ? 'primary' : 'secondary'}
-                          aria-pressed={has}
-                          loading={pending === key}
-                          disabled={readOnly || blocked || pending !== null}
-                          title={blocked ? verdict.blockedReason : `${has ? 'Revoke' : 'Grant'} ${ROLE_LABELS[role]}`}
-                          onClick={() => toggle(user, role)}
+          // No min-width: the console column is narrow, and forcing one here
+          // pushed the role buttons out of view behind a sideways scroll. The
+          // buttons wrap two-up instead, which costs a little row height and
+          // hides nothing.
+          <Table>
+            <caption className="sr-only">
+              Everyone with an account, their tournament entry and what they can do in the console.
+            </caption>
+            <TableHead>
+              <tr>
+                <TableHeaderCell>Person</TableHeaderCell>
+                <TableHeaderCell className="w-[13rem]">Email</TableHeaderCell>
+                <TableHeaderCell>Tournament entry</TableHeaderCell>
+                {/* Fixed width, or the auto layout squeezes this column to
+                    its narrowest and the four chips stack one per line. */}
+                <TableHeaderCell className="w-[15.5rem]">Roles</TableHeaderCell>
+                <TableHeaderCell className="sticky right-0 z-10 bg-[#f1ecfb] text-right">
+                  Account
+                </TableHeaderCell>
+              </tr>
+            </TableHead>
+            <TableBody>
+              {results.map((user) => {
+                const isSelf = user.id === actorId
+                const entry = entryFor(entries, user.id)
+                return (
+                  <TableRow key={user.id} className="sm:bg-white">
+                    <TableCell label="Person">
+                      <span className="flex items-center gap-2 text-left">
+                        <span
+                          aria-hidden="true"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[image:var(--gradient-mint-sky)] text-xs font-extrabold text-white"
                         >
-                          {has ? '✓ ' : '+ '}
-                          {ROLE_LABELS[role]}
-                        </Button>
-                      )
-                    })}
-                    {resetPassword && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        loading={pending === `${user.id}:password`}
-                        disabled={readOnly || pending !== null}
-                        title={`Set a one-time password for ${user.fullName}`}
-                        onClick={() => reset(user)}
-                      >
-                        🔑 Reset password
-                      </Button>
-                    )}
-                    {deleteUser &&
-                      (() => {
-                        // The same verdict the action re-checks. Blocked cases
-                        // (yourself, the last admin) keep the button visible but
-                        // disabled with the reason, rather than hiding it and
-                        // leaving an organiser hunting for a delete that is not
-                        // there.
-                        const plan = analysePersonDeletion({
-                          actorUserId: actorId,
-                          targetUserId: user.id,
-                          users,
-                        })
-                        return (
+                          {initials(user.fullName)}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-bold text-[var(--color-plum)]">
+                            {user.fullName}
+                            {isSelf && (
+                              <Badge status="live" className="ml-1.5 align-middle">
+                                You
+                              </Badge>
+                            )}
+                          </span>
+                          {user.nickname && (
+                            <span className="block text-xs text-[var(--color-ink-muted)]">
+                              “{user.nickname}”
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                    </TableCell>
+                    <TableCell label="Email">
+                      {/* The old fallback said the address was "hidden — lives
+                          in Supabase auth", which stopped being true when
+                          migration 0007 mirrored it onto `profiles`. It was
+                          showing for everyone, so it read as a policy rather
+                          than the genuinely-missing case it now marks. */}
+                      <span className="block text-left text-sm break-words">
+                        {user.email ?? (
+                          <span className="text-[var(--color-ink-muted)]">No email on record</span>
+                        )}
+                      </span>
+                    </TableCell>
+                    <TableCell label="Tournament entry">
+                      <span className="text-left">
+                        <Badge status={ENTRY_BADGE[entry.state]}>
+                          {PERSON_ENTRY_LABELS[entry.state]}
+                        </Badge>
+                        <span className="mt-0.5 block text-xs text-[var(--color-ink-muted)]">
+                          {entry.divisionName ?? 'Has not entered the tournament'}
+                        </span>
+                      </span>
+                    </TableCell>
+                    <TableCell label="Roles">
+                      <span className="flex flex-wrap justify-end gap-1.5 sm:min-w-[14.5rem] sm:justify-start">
+                        {ASSIGNABLE_ROLES.map((role) => {
+                          const has = user.roles.includes(role)
+                          const action = has ? 'revoke' : 'grant'
+                          const verdict = analyseRoleChange({
+                            actorUserId: actorId,
+                            targetUserId: user.id,
+                            role,
+                            action,
+                            users,
+                          })
+                          const key = `${user.id}:${role}`
+                          const blocked = !verdict.allowed && has
+
+                          return (
+                            <Button
+                              key={role}
+                              type="button"
+                              size="sm"
+                              variant={has ? 'primary' : 'secondary'}
+                              aria-pressed={has}
+                              loading={pending === key}
+                              disabled={readOnly || blocked || pending !== null}
+                              title={
+                                blocked
+                                  ? verdict.blockedReason
+                                  : `${has ? 'Revoke' : 'Grant'} ${ROLE_LABELS[role]}`
+                              }
+                              onClick={() => toggle(user, role)}
+                            >
+                              {has ? '✓ ' : '+ '}
+                              {ROLE_LABELS[role]}
+                            </Button>
+                          )
+                        })}
+                      </span>
+                    </TableCell>
+                    {/* Pinned for the same reason as the registrations table:
+                        reset password and delete are why an organiser opened
+                        this page. */}
+                    <TableCell
+                      label="Account"
+                      className="sm:sticky sm:right-0 sm:z-10 sm:bg-inherit sm:text-right sm:shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.12)]"
+                    >
+                      <span className="flex flex-wrap justify-end gap-1.5">
+                        {resetPassword && (
                           <Button
                             type="button"
                             size="sm"
                             variant="ghost"
-                            className="text-[var(--color-danger)]"
-                            loading={pending === `${user.id}:delete`}
-                            disabled={readOnly || !plan.allowed || pending !== null}
-                            title={
-                              plan.allowed
-                                ? `Permanently delete ${user.fullName}'s account`
-                                : plan.blockedReason
-                            }
-                            onClick={() => setRemoving(user)}
+                            loading={pending === `${user.id}:password`}
+                            disabled={readOnly || pending !== null}
+                            title={`Set a one-time password for ${user.fullName}`}
+                            onClick={() => reset(user)}
                           >
-                            🗑 Delete
+                            🔑 Reset password
                           </Button>
-                        )
-                      })()}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
+                        )}
+                        {deleteUser &&
+                          (() => {
+                            // The same verdict the action re-checks. Blocked
+                            // cases (yourself, the last admin) keep the button
+                            // visible but disabled with the reason, rather than
+                            // hiding it and leaving an organiser hunting for a
+                            // delete that is not there.
+                            const plan = analysePersonDeletion({
+                              actorUserId: actorId,
+                              targetUserId: user.id,
+                              users,
+                            })
+                            return (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="text-[var(--color-danger)]"
+                                loading={pending === `${user.id}:delete`}
+                                disabled={readOnly || !plan.allowed || pending !== null}
+                                title={
+                                  plan.allowed
+                                    ? `Permanently delete ${user.fullName}'s account`
+                                    : plan.blockedReason
+                                }
+                                onClick={() => setRemoving(user)}
+                              >
+                                🗑 Delete
+                              </Button>
+                            )
+                          })()}
+                      </span>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
         )}
       </SettingsCard>
     </div>
