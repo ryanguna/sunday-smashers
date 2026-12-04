@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
-import { SectionHeading, Snowfall } from '@/components/ui'
+import { ResultsPageHeader } from '@/components/results'
 import { getDivisions, getSchedule } from '@/lib/public-data'
+import { slotZoneLabel } from '@/lib/results-view'
 import { ScheduleBrowser } from './ScheduleBrowser'
 import { PageGate } from '@/components/PageGate'
 
@@ -14,22 +15,17 @@ export const dynamic = 'force-dynamic'
 
 export default async function SchedulePage() {
   const [matches, divisions] = await Promise.all([getSchedule(), getDivisions()])
+  const zone = slotZoneLabel(matches.find((m) => m.slotStartsAt)?.slotStartsAt)
 
   return (
     <PageGate pageKey="schedule">
-      <main className="relative overflow-hidden pb-20">
-        <Snowfall />
-
-        <section className="relative z-10 mx-auto max-w-6xl px-4 pt-14 pb-8 sm:px-6">
-          <SectionHeading
-            eyebrow="Schedule"
-            title="Match Timetable"
-            level={1}
-            description="Grouped by court and time slot. The players of the next match on each court officiate — umpire/scorer, scoresheet, and two line judges. Late arrivals or no-shows forfeit automatically."
-          />
-        </section>
-
-        <section aria-label="Full match schedule" className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6">
+      <main className="mx-auto max-w-5xl px-4 pt-10 pb-20 sm:px-6">
+        <ResultsPageHeader
+          title="Match Schedule"
+          description="Every match by time slot and court. The pairs in the next match on each court officiate: umpire, scoresheet and two line judges. A pair that is late or does not show forfeits."
+          meta={zone ? `All times are ${zone} (Sydney and Melbourne time).` : undefined}
+        />
+        <section aria-label="Full match schedule" className="mt-5">
           <ScheduleBrowser matches={matches} divisions={divisions} />
         </section>
       </main>

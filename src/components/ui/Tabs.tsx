@@ -13,9 +13,14 @@ export interface TabsProps {
   items: TabItem[]
   defaultTabId?: string
   className?: string
+  /**
+   * `pill` is the festive default. `line` is the plain underlined strip used
+   * on the results pages, where the tabs sit above ruled tables.
+   */
+  variant?: 'pill' | 'line'
 }
 
-export function Tabs({ items, defaultTabId, className }: TabsProps) {
+export function Tabs({ items, defaultTabId, className, variant = 'pill' }: TabsProps) {
   const [activeId, setActiveId] = useState(defaultTabId ?? items[0]?.id)
   const baseId = useId()
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({})
@@ -65,7 +70,11 @@ export function Tabs({ items, defaultTabId, className }: TabsProps) {
       <div
         role="tablist"
         aria-label="Tabs"
-        className="flex flex-wrap gap-2 rounded-[var(--radius-pill)] bg-white/70 p-1.5 shadow-[var(--shadow-soft)]"
+        className={
+          variant === 'line'
+            ? 'flex flex-wrap gap-x-1 border-b-2 border-[var(--color-brand-lilac)]'
+            : 'flex flex-wrap gap-2 rounded-[var(--radius-pill)] bg-white/70 p-1.5 shadow-[var(--shadow-soft)]'
+        }
       >
         {items.map((item, index) => {
           const selected = item.id === activeId
@@ -82,12 +91,21 @@ export function Tabs({ items, defaultTabId, className }: TabsProps) {
               tabIndex={selected ? 0 : -1}
               onClick={() => setActiveId(item.id)}
               onKeyDown={(event) => handleKeyDown(event, index)}
-              className={cn(
-                'rounded-[var(--radius-pill)] px-4 py-2 text-sm font-semibold font-[family-name:var(--font-heading)] transition-colors',
-                selected
-                  ? 'bg-[image:var(--gradient-candy)] text-[var(--color-plum)] shadow-[var(--shadow-glow-pink)]'
-                  : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-brand-lilac-light)]/50'
-              )}
+              className={
+                variant === 'line'
+                  ? cn(
+                      '-mb-0.5 border-b-2 px-3 py-2 text-sm font-bold transition-colors',
+                      selected
+                        ? 'border-[var(--color-ink)] text-[var(--color-plum)]'
+                        : 'border-transparent text-[var(--color-ink-muted)] hover:text-[var(--color-plum)]'
+                    )
+                  : cn(
+                      'rounded-[var(--radius-pill)] px-4 py-2 text-sm font-semibold font-[family-name:var(--font-heading)] transition-colors',
+                      selected
+                        ? 'bg-[image:var(--gradient-candy)] text-[var(--color-plum)] shadow-[var(--shadow-glow-pink)]'
+                        : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-brand-lilac-light)]/50'
+                    )
+              }
             >
               {item.label}
             </button>
