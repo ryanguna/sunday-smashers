@@ -12,6 +12,7 @@ import {
   isMatchDecided,
   showsScore,
   matchesForPlayerQuery,
+  matchRowToPublic,
   statusLabel,
   statusToBadgeStatus,
   teamDisplayName,
@@ -316,5 +317,39 @@ describe('demo-mode data access', () => {
     expect(serialised).not.toContain('phone')
     expect(serialised).not.toContain('emergency')
     expect(serialised).not.toContain('email')
+  })
+})
+
+describe('matchRowToPublic', () => {
+  it('gives a live match its position in the day so courts list matches in time order', () => {
+    const slots = new Map([
+      ['slot-early', { label: 'Round robin 1', starts_at: '2026-12-13T01:05:00+00:00', index: 0 }],
+      ['slot-late', { label: 'Round robin 7', starts_at: '2026-12-13T02:35:00+00:00', index: 6 }],
+    ])
+    const row = (id: string, slot: string) =>
+      ({
+        id,
+        division_id: 'mens',
+        stage: 'elims',
+        bracket_key: null,
+        court_id: 'c1',
+        time_slot_id: slot,
+        team_a_id: null,
+        team_b_id: null,
+        status: 'scheduled',
+        score_a: 0,
+        score_b: 0,
+        points_to_win: 21,
+        deuce: false,
+        cap: null,
+        forfeited_by_team_id: null,
+        winner_team_id: null,
+      }) as unknown as Parameters<typeof matchRowToPublic>[0]
+    const courts = new Map([['c1', 'Court 1']])
+    const late = matchRowToPublic(row('late', 'slot-late'), new Map(), courts, slots, new Map(), false)
+    const early = matchRowToPublic(row('early', 'slot-early'), new Map(), courts, slots, new Map(), false)
+
+    expect(late.slotIndex).toBe(6)
+    expect(groupMatchesByCourt([late, early])[0].matches.map((m) => m.id)).toEqual(['early', 'late'])
   })
 })
