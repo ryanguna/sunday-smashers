@@ -495,16 +495,28 @@ function buildRealDivisionBundle(
     qualifyingPlaces,
   }
 
-  const fixtures: PublicKnockoutFixture[] = knockout.map((fixture) => ({
-    key: fixture.key,
-    stage: fixture.stage,
-    label: fixture.label,
-    teamA: fixture.teamA ? (teamsById.get(fixture.teamA) ?? null) : null,
-    teamB: fixture.teamB ? (teamsById.get(fixture.teamB) ?? null) : null,
-    sourceA: fixture.sourceA,
-    sourceB: fixture.sourceB,
-    match: matchByBracketKey.get(fixture.key) ?? null,
-  }))
+  // Once the organisers have published the knockout, the bracket must show
+  // the pairs actually drawn into each fixture. Recomputing them from the
+  // standings disagreed with the schedule whenever a tie had been settled by
+  // hand, so a published row's teams win over the projection.
+  const publishedRowByKey = new Map(
+    matchRows.filter((m) => m.bracket_key).map((m) => [m.bracket_key, m]),
+  )
+  const fixtures: PublicKnockoutFixture[] = knockout.map((fixture) => {
+    const published = publishedRowByKey.get(fixture.key)
+    const teamAId = published?.team_a_id ?? fixture.teamA
+    const teamBId = published?.team_b_id ?? fixture.teamB
+    return {
+      key: fixture.key,
+      stage: fixture.stage,
+      label: fixture.label,
+      teamA: teamAId ? (teamsById.get(teamAId) ?? null) : null,
+      teamB: teamBId ? (teamsById.get(teamBId) ?? null) : null,
+      sourceA: fixture.sourceA,
+      sourceB: fixture.sourceB,
+      match: matchByBracketKey.get(fixture.key) ?? null,
+    }
+  })
 
   const resolvePlacing = (id: TeamId | null) => (id ? (teamsById.get(id) ?? null) : null)
 

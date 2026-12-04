@@ -90,7 +90,7 @@ export default async function AwardsPage() {
                 How the podium is decided
               </p>
               <p className="max-w-xl text-sm text-[var(--color-ink-soft)]">
-                A single round robin (first to 15, no deuce) ranks every pair by wins. The top four go
+                A single round robin (first to 21, no deuce) ranks every pair by wins. The top four go
                 to the semis — Rank 1 v Rank 4 and Rank 2 v Rank 3, first to 21. The semi losers play
                 the Battle for 3rd; the winners play the Championship.
               </p>

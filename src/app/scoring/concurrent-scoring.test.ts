@@ -23,6 +23,7 @@ const OTHER = 'scoresheet-user-id'
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/supabase/config', () => ({ isSupabaseConfigured: () => true }))
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => null }))
 vi.mock('@/lib/auth', () => ({ getCurrentUser: async () => ({ id: ME }) }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => fake }))
 
@@ -34,6 +35,10 @@ interface Scenario {
   lastAuthor: string | null
   /** False when the match row reads back as missing — an RLS refusal. */
   readable: boolean
+  /** The match's status as the database holds it. */
+  status: string
+  /** False when RLS refuses to re-open a decided match (sheet submitted). */
+  canReopen?: boolean
 }
 
 let scenario: Scenario
@@ -73,6 +78,15 @@ function resolve(
 ) {
   if (op !== 'select') writes.push(`${table}.${op}`)
   if (table === 'matches' && op === 'update') {
+    if (filters.status !== undefined) {
+      // The "open the match" write, filtered on the status it read.
+      writes[writes.length - 1] = 'matches.open'
+      const refused = scenario.status === 'scheduled' ? !scenario.readable : scenario.canReopen === false
+      if (refused || filters.status !== scenario.status) return { data: [], error: null }
+      scenario.status = 'in_progress'
+      scenario.revision = NEXT_REVISION
+      return { data: [{ updated_at: NEXT_REVISION }], error: null }
+    }
     const guard = (filters.updated_at as string | undefined) ?? null
     updates.push({ guard })
     const matched = guard == null || guard === scenario.revision
@@ -81,7 +95,9 @@ function resolve(
     return { data: [{ id: 'match-1', updated_at: NEXT_REVISION }], error: null }
   }
   if (table === 'matches' && op === 'select') {
-    const row = scenario.readable ? { id: 'match-1', updated_at: scenario.revision } : null
+    const row = scenario.readable
+      ? { id: 'match-1', updated_at: scenario.revision, status: scenario.status, started_at: null }
+      : null
     return single ? { data: row, error: null } : { data: row ? [row] : [], error: null }
   }
   if (table === 'score_events' && op === 'select') {
@@ -139,7 +155,7 @@ describe('saveScore guards against two officials scoring one match', () => {
   beforeEach(() => {
     updates.length = 0
     writes.length = 0
-    scenario = { revision: REVISION, lastAuthor: ME, readable: true }
+    scenario = { revision: REVISION, lastAuthor: ME, readable: true, status: 'in_progress' }
   })
 
   it('saves when nothing has moved under this phone', async () => {
@@ -219,7 +235,7 @@ describe('saveScore writes the rally log before the match row', () => {
   beforeEach(() => {
     updates.length = 0
     writes.length = 0
-    scenario = { revision: REVISION, lastAuthor: ME, readable: true }
+    scenario = { revision: REVISION, lastAuthor: ME, readable: true, status: 'in_progress' }
   })
 
   it('replaces score_events before updating matches', async () => {
@@ -249,7 +265,45 @@ describe('saveScore writes the rally log before the match row', () => {
     }))
 
     const result = await saveScore(decider)
-    expect(result.ok).toBe(true)
+    expect(result.ok, result.message).toBe(true)
     expect(writes.indexOf('score_events.insert')).toBeLessThan(writes.indexOf('matches.update'))
+  })
+})
+
+/**
+ * A fixture starts life `scheduled`, and the rally log may only be written
+ * while it is `in_progress`. Nothing used to open it, so a duty official's
+ * first point was refused. The same wall stopped an undo straight after the
+ * winning point, once the match was `completed`.
+ */
+describe('saveScore opens the match before writing the rally log', () => {
+  beforeEach(() => {
+    updates.length = 0
+    writes.length = 0
+    scenario = { revision: REVISION, lastAuthor: null, readable: true, status: 'scheduled' }
+  })
+
+  it('opens a scheduled match on its first point', async () => {
+    const result = await save(REVISION)
+    expect(result.ok, 'the first point of a scheduled match was refused').toBe(true)
+    expect(writes.indexOf('matches.open')).toBeGreaterThanOrEqual(0)
+    expect(writes.indexOf('matches.open')).toBeLessThan(writes.indexOf('score_events.delete'))
+  })
+
+  it('re-opens a completed match so the winning point can be undone', async () => {
+    scenario.status = 'completed'
+    scenario.lastAuthor = ME
+    const result = await save(REVISION)
+    expect(result.ok, 'undo after the winning point was refused').toBe(true)
+    expect(writes.indexOf('matches.open')).toBeLessThan(writes.indexOf('score_events.delete'))
+  })
+
+  it('says why when the scoresheet has already been submitted', async () => {
+    scenario.status = 'completed'
+    scenario.canReopen = false
+    const result = await save(REVISION)
+    expect(result.ok).toBe(false)
+    expect(result.message).toMatch(/submitted on the scoresheet/i)
+    expect(writes.filter((w) => w.startsWith('score_events'))).toEqual([])
   })
 })

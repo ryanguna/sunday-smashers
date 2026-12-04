@@ -745,7 +745,10 @@ export function matchScorePatch(
 
   if (!board.complete) {
     return {
-      status: board.totalPoints > 0 ? 'in_progress' : 'scheduled',
+      // Once the console has saved anything the match has started, even at
+      // 0-0 after an undo. Writing `scheduled` back was refused by RLS for
+      // duty officials, so undoing the first point failed courtside.
+      status: 'in_progress',
       score_a: board.scoreA,
       score_b: board.scoreB,
       winner_team_id: null,
