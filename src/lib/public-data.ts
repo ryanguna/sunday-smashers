@@ -399,7 +399,13 @@ async function loadRealBundles(): Promise<AdaptedDemoBundle[] | null> {
 
     const playerNameById = new Map((profiles ?? []).map((p) => [p.id, p.nickname || p.full_name]))
     const courtNameById = new Map((courts ?? []).map((c) => [c.id, c.name]))
-    const slotById = new Map((timeSlots ?? []).map((s) => [s.id, s]))
+    // Position of each slot in the day, so every court lists its matches in
+    // time order. Sorted by starts_at rather than trusting the query order.
+    const slotById = new Map(
+      [...(timeSlots ?? [])]
+        .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+        .map((s, index) => [s.id, { label: s.label, starts_at: s.starts_at, index }]),
+    )
 
     const playersByTeam = new Map<string, PublicPlayer[]>()
     for (const tm of teamMembers ?? []) {
@@ -436,7 +442,7 @@ function buildRealDivisionBundle(
   allMatches: MatchRow[],
   playersByTeam: Map<string, PublicPlayer[]>,
   courtNameById: Map<string, string>,
-  slotById: Map<string, { label: string | null; starts_at: string }>,
+  slotById: Map<string, { label: string | null; starts_at: string; index?: number }>,
   dutiesByMatch: Map<string, PublicDutyAssignment[]>,
   disputed: ReadonlySet<string>,
 ): AdaptedDemoBundle {
@@ -539,11 +545,11 @@ function buildRealDivisionBundle(
   }
 }
 
-function matchRowToPublic(
+export function matchRowToPublic(
   m: MatchRow,
   teamsById: Map<string, PublicTeam>,
   courtNameById: Map<string, string>,
-  slotById: Map<string, { label: string | null; starts_at: string }>,
+  slotById: Map<string, { label: string | null; starts_at: string; index?: number }>,
   dutiesByMatch: Map<string, PublicDutyAssignment[]>,
   resultDisputed: boolean,
 ): PublicMatch {
@@ -572,7 +578,7 @@ function matchRowToPublic(
     stage: m.stage,
     bracketKey: m.bracket_key ?? undefined,
     court: m.court_id ? (courtNameById.get(m.court_id) ?? null) : null,
-    slotIndex: null,
+    slotIndex: slot?.index ?? null,
     slotLabel: slot?.label ?? (slot ? new Date(slot.starts_at).toLocaleTimeString() : null),
     slotStartsAt: slot?.starts_at ?? null,
     teamA: m.team_a_id ? (teamsById.get(m.team_a_id) ?? null) : null,
