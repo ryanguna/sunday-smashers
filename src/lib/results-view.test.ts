@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest'
+import type { PublicMatch, PublicTeam } from './public-data'
+import { buildCrosstable, formatSlotTime, groupMatchesBySlot, slotZoneLabel } from './results-view'
+
+function team(id: string): PublicTeam {
+  return { id, division: 'mens_doubles', name: `Pair ${id}`, seed: null, players: [] }
+}
+
+function match(overrides: Partial<PublicMatch>): PublicMatch {
+  return {
+    id: 'm',
+    division: 'mens_doubles',
+    stage: 'elims',
+    court: 'Court 1',
+    slotIndex: 0,
+    slotLabel: 'Round robin 1',
+    slotStartsAt: '2026-12-13T01:05:00Z',
+    teamA: team('a'),
+    teamB: team('b'),
+    sourceA: null,
+    sourceB: null,
+    status: 'scheduled',
+    resultDisputed: false,
+    scoreA: 0,
+    scoreB: 0,
+    pointsToWin: 21,
+    deuce: false,
+    cap: null,
+    forfeitedBy: null,
+    winnerTeamId: null,
+    duties: [],
+    ...overrides,
+  }
+}
+
+describe('formatSlotTime', () => {
+  it('gives the Sydney clock time whatever zone the server runs in', () => {
+    expect(formatSlotTime('2026-12-13T01:05:00Z')).toBe('12:05 pm')
+    expect(formatSlotTime('2026-12-12T22:00:00Z')).toBe('9:00 am')
+    expect(formatSlotTime('2026-12-12T13:30:00Z')).toBe('12:30 am')
+  })
+
+  it('returns null for a missing or unreadable time', () => {
+    expect(formatSlotTime(null)).toBeNull()
+    expect(formatSlotTime('not a date')).toBeNull()
+  })
+})
+
+describe('slotZoneLabel', () => {
+  it('names daylight time in December', () => {
+    expect(slotZoneLabel('2026-12-13T01:05:00Z')).toBe('AEDT')
+  })
+})
+
+describe('groupMatchesBySlot', () => {
+  it('orders slots through the day and courts within a slot', () => {
+    const groups = groupMatchesBySlot([
+      match({ id: 'late-c2', slotIndex: 3, slotLabel: 'Round robin 4', court: 'Court 2', slotStartsAt: '2026-12-13T01:35:00Z' }),
+      match({ id: 'early-c10', slotIndex: 0, court: 'Court 10' }),
+      match({ id: 'early-c2', slotIndex: 0, court: 'Court 2' }),
+      match({ id: 'late-c1', slotIndex: 3, slotLabel: 'Round robin 4', court: 'Court 1', slotStartsAt: '2026-12-13T01:35:00Z' }),
+    ])
+    expect(groups.map((g) => g.label)).toEqual(['Round robin 1', 'Round robin 4'])
+    expect(groups[0].time).toBe('12:05 pm')
+    expect(groups[0].matches.map((m) => m.id)).toEqual(['early-c2', 'early-c10'])
+    expect(groups[1].matches.map((m) => m.id)).toEqual(['late-c1', 'late-c2'])
+  })
+
+  it('puts matches with no slot last', () => {
+    const groups = groupMatchesBySlot([
+      match({ id: 'tbc', slotIndex: null, slotLabel: null, slotStartsAt: null }),
+      match({ id: 'timed', slotIndex: 5 }),
+    ])
+    expect(groups.map((g) => g.key)).toEqual(['slot-5', 'unscheduled'])
+    expect(groups[1].time).toBeNull()
+  })
+})
+
+describe('buildCrosstable', () => {
+  const teams = [team('a'), team('b'), team('c')]
+
+  it('shows each result from the row pair’s side', () => {
+    const cells = buildCrosstable(teams, [
+      match({ status: 'completed', scoreA: 21, scoreB: 15, winnerTeamId: 'a' }),
+    ])
+    expect(cells[0][1]).toEqual({ pointsFor: 21, pointsAgainst: 15, outcome: 'win' })
+    expect(cells[1][0]).toEqual({ pointsFor: 15, pointsAgainst: 21, outcome: 'loss' })
+    expect(cells[0][0]).toBeNull()
+    expect(cells[0][2]).toBeNull()
+  })
+
+  it('leaves out matches that are not decided, and knockout matches', () => {
+    const cells = buildCrosstable(teams, [
+      match({ status: 'in_progress', scoreA: 10, scoreB: 3 }),
+      match({ stage: 'semi', status: 'completed', scoreA: 21, scoreB: 3, winnerTeamId: 'a' }),
+    ])
+    expect(cells.flat().every((cell) => cell === null)).toBe(true)
+  })
+
+  it('marks a disputed result as under review on both sides', () => {
+    const cells = buildCrosstable(teams, [
+      match({ status: 'completed', scoreA: 21, scoreB: 19, winnerTeamId: 'a', resultDisputed: true }),
+    ])
+    expect(cells[0][1]?.outcome).toBe('review')
+    expect(cells[1][0]?.outcome).toBe('review')
+  })
+})

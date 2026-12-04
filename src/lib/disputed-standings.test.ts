@@ -158,6 +158,6 @@ describe('the standings page reads the qualification line from the division', ()
   })
 
   it('says "final" rather than "semis" for a straight final', () => {
-    expect(source).toMatch(/spots === 2 \? 'final' : 'semis'/)
+    expect(source).toMatch(/spots === 2 \? 'final' : 'semi-finals'/)
   })
 })

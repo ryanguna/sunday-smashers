@@ -1,9 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Badge, EmptyState } from '@/components/ui'
-import { GiftIcon, ShuttlecockIcon } from '@/components/icons'
-import { MatchCard } from '@/components/results'
+import { EmptyNotice, MatchTable, Panel } from '@/components/results'
 import {
   subscribeToLiveMatches,
   type LiveConnectionStatus,
@@ -71,14 +69,11 @@ export function LiveScores({ initial, divisionNames }: LiveScoresProps) {
   )
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <p aria-live="polite" aria-atomic="true" className="sr-only">
         {matches.length === 0 ? 'No matches are live right now.' : announcement}
       </p>
-      <div
-        role="status"
-        className="flex items-center justify-center gap-2 text-xs font-semibold text-[var(--color-ink-muted)]"
-      >
+      <p role="status" className="flex items-center gap-2 text-xs font-semibold text-[var(--color-ink-soft)]">
         <span
           className={
             isLive
@@ -88,31 +83,28 @@ export function LiveScores({ initial, divisionNames }: LiveScoresProps) {
           aria-hidden="true"
         />
         {STATUS_LABEL[status]}
-      </div>
+      </p>
 
       {matches.length === 0 ? (
-        <EmptyState
-          icon={<GiftIcon size={30} />}
-          title="Nothing live right now"
-          description="Check back once a match kicks off — this page updates itself, no refresh needed."
+        <EmptyNotice
+          title="No matches are in play"
+          description="This page updates by itself when a match starts. There is no need to refresh."
         />
       ) : (
-        <div className="flex flex-col gap-8">
+        <div className="flex flex-col gap-4">
           {grouped.map(([division, divisionMatches]) => (
-            <section key={division}>
-              <div className="mb-3 flex items-center gap-2">
-                <ShuttlecockIcon size={20} className="text-[var(--color-brand-pink-dark)]" />
-                <h3 className="text-xl font-extrabold text-[var(--color-plum)]">
-                  {divisionNames[division] ?? division}
-                </h3>
-                <Badge status="live">{divisionMatches.length} live</Badge>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {divisionMatches.map((m) => (
-                  <MatchCard key={m.id} match={m} />
-                ))}
-              </div>
-            </section>
+            <Panel
+              key={division}
+              titleId={`live-${division}`}
+              title={divisionNames[division] ?? division}
+              aside={`${divisionMatches.length} in play`}
+            >
+              <MatchTable
+                matches={divisionMatches}
+                lead="court-and-time"
+                label={`Live matches, ${divisionNames[division] ?? division}`}
+              />
+            </Panel>
           ))}
         </div>
       )}

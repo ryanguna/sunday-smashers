@@ -1,9 +1,15 @@
 import type { Metadata } from 'next'
-import type { ReactNode } from 'react'
-import { Card, CardBody, EmptyState, SectionHeading, Snowfall, Tabs } from '@/components/ui'
-import { MedalIcon, TrophyIcon } from '@/components/icons'
-import { MatchCard } from '@/components/results'
-import { getBrackets, teamDisplayName, type PublicBracket, type PublicKnockoutFixture, type PublicTeam } from '@/lib/public-data'
+import { Tabs } from '@/components/ui'
+import { EmptyNotice, MatchTable, Panel, ResultsPageHeader } from '@/components/results'
+import {
+  getBrackets,
+  showsScore,
+  teamDisplayName,
+  type PublicBracket,
+  type PublicKnockoutFixture,
+  type PublicTeam,
+} from '@/lib/public-data'
+import { formatSlotTime } from '@/lib/results-view'
 import { cn } from '@/lib/cn'
 import { PageGate } from '@/components/PageGate'
 
@@ -18,70 +24,100 @@ export const dynamic = 'force-dynamic'
 function FixtureSlot({ fixture, side }: { fixture: PublicKnockoutFixture; side: 'A' | 'B' }) {
   const team = side === 'A' ? fixture.teamA : fixture.teamB
   const source = side === 'A' ? fixture.sourceA : fixture.sourceB
-  const isWinner = fixture.match?.winnerTeamId != null && team != null && fixture.match.winnerTeamId === team.id
+  const match = fixture.match
+  const isWinner = match?.winnerTeamId != null && team != null && match.winnerTeamId === team.id
+  const score = match && showsScore(match.status) ? (side === 'A' ? match.scoreA : match.scoreB) : null
 
   return (
-    <div
-      className={cn(
-        'flex items-center justify-between gap-2 rounded-[var(--radius-md)] px-3 py-2 text-sm',
-        isWinner ? 'bg-[var(--color-success-bg)] font-bold' : 'bg-[var(--color-frost-100)]/70'
-      )}
-    >
-      <span className={cn('truncate', !team && 'italic text-[var(--color-ink-muted)]')}>
+    <div className="flex items-stretch text-sm">
+      <span
+        className={cn(
+          'min-w-0 flex-1 truncate px-2 py-1.5',
+          isWinner ? 'font-bold text-[var(--color-plum)]' : 'text-[var(--color-ink)]',
+          !team && 'italic text-[var(--color-ink-muted)]'
+        )}
+      >
         {teamDisplayName(team, source)}
       </span>
-      {fixture.match && (fixture.match.status === 'in_progress' || fixture.match.status === 'completed') && (
-        <span className="shrink-0 font-extrabold tabular-nums text-[var(--color-plum)]">
-          {side === 'A' ? fixture.match.scoreA : fixture.match.scoreB}
-        </span>
-      )}
+      <span
+        className={cn(
+          'flex w-9 shrink-0 items-center justify-center border-l border-[var(--color-line)] tabular-nums',
+          isWinner
+            ? 'bg-[var(--color-success-bg)] font-bold text-[var(--color-success)]'
+            : 'bg-[var(--color-frost-100)] text-[var(--color-ink-soft)]'
+        )}
+      >
+        {score ?? <span aria-hidden="true">&nbsp;</span>}
+      </span>
     </div>
   )
 }
 
+/** One bracket box: a caption line, then the two pairs with their scores. */
 function FixtureNode({ fixture }: { fixture: PublicKnockoutFixture }) {
+  const match = fixture.match
+  const when = match ? formatSlotTime(match.slotStartsAt) : null
+  const where = match ? [match.court, when].filter(Boolean).join(', ') : ''
   return (
-    <Card variant={fixture.key === 'FINAL' ? 'candy-stripe' : 'default'} className="w-full max-w-xs">
-      <CardBody className="flex flex-col gap-2">
-        <p className="text-center text-xs font-bold uppercase tracking-wide text-[var(--color-brand-lilac-dark)]">
-          {fixture.label}
-        </p>
+    <div className="w-full">
+      <p className="mb-1 flex items-baseline justify-between gap-2 text-[11px] text-[var(--color-ink-muted)]">
+        <span className="font-bold uppercase tracking-wide text-[var(--color-ink-soft)]">{fixture.label}</span>
+        {where && <span>{where}</span>}
+      </p>
+      <div className="divide-y divide-[var(--color-line)] overflow-hidden rounded-[4px] border border-[var(--color-brand-lilac-dark)] bg-white">
         <FixtureSlot fixture={fixture} side="A" />
         <FixtureSlot fixture={fixture} side="B" />
-        {fixture.match && (
-          <p className="text-center text-[10px] text-[var(--color-ink-muted)]">
-            {fixture.match.court ?? 'Court TBC'} &middot; first to {fixture.match.pointsToWin}
-          </p>
-        )}
-      </CardBody>
-    </Card>
+      </div>
+    </div>
   )
 }
 
-function Podium({ placings }: { placings: PublicBracket['placings'] }) {
-  const spots: { label: string; team: PublicTeam | null; icon: ReactNode; tone: string }[] = [
-    { label: 'Champion', team: placings.champion, icon: <TrophyIcon size={22} />, tone: 'bg-[image:var(--gradient-gold)] text-[var(--color-plum)]' },
-    { label: 'Runner-up', team: placings.runnerUp, icon: <MedalIcon size={22} />, tone: 'bg-[var(--color-brand-lilac-light)] text-[var(--color-brand-lilac-dark)]' },
-    { label: '3rd place', team: placings.third, icon: <MedalIcon size={22} />, tone: 'bg-[var(--color-brand-mint-light)] text-[var(--color-brand-mint-dark)]' },
-    { label: '4th place', team: placings.fourth, icon: <MedalIcon size={22} />, tone: 'bg-[var(--color-frost-100)] text-[var(--color-ink-muted)]' },
-  ]
-
-  if (!placings.champion) return null
-
+function RoundHeading({ children }: { children: string }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {spots.map((spot) => (
-        <Card key={spot.label} variant="frosted" className="text-center">
-          <CardBody className="flex flex-col items-center gap-2">
-            <span className={cn('flex h-11 w-11 items-center justify-center rounded-full', spot.tone)}>
-              {spot.icon}
-            </span>
-            <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">{spot.label}</p>
-            <p className="font-extrabold text-[var(--color-plum)]">{spot.team?.name ?? 'TBC'}</p>
-          </CardBody>
-        </Card>
-      ))}
-    </div>
+    <p className="border-b border-[var(--color-brand-lilac)] bg-[var(--color-frost-100)] px-2 py-1 text-center text-xs font-bold uppercase tracking-wide text-[var(--color-ink-soft)]">
+      {children}
+    </p>
+  )
+}
+
+const PLACE_TONE = [
+  'bg-[var(--color-brand-gold)] text-[var(--color-plum)]',
+  'bg-[var(--color-frost-200)] text-[var(--color-plum)]',
+  'bg-[var(--color-brand-peach)] text-[var(--color-plum)]',
+  'bg-white text-[var(--color-ink-soft)]',
+] as const
+
+function Placings({ placings }: { placings: PublicBracket['placings'] }) {
+  const rows: { place: string; team: PublicTeam | null }[] = [
+    { place: '1st', team: placings.champion },
+    { place: '2nd', team: placings.runnerUp },
+    { place: '3rd', team: placings.third },
+    { place: '4th', team: placings.fourth },
+  ]
+  return (
+    <table className="w-full border-collapse text-left text-sm">
+      <thead className="sr-only">
+        <tr>
+          <th scope="col">Place</th>
+          <th scope="col">Pair</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-[var(--color-line)]">
+        {rows.map((row, i) => (
+          <tr key={row.place}>
+            <td className={cn('w-16 px-3 py-2 text-center font-bold', PLACE_TONE[i])}>{row.place}</td>
+            <td className="px-3 py-2">
+              <p className="font-bold text-[var(--color-plum)]">{row.team?.name ?? 'To be decided'}</p>
+              {row.team && (
+                <p className="text-[11px] text-[var(--color-ink-muted)]">
+                  {row.team.players.map((p) => p.name).join(' / ')}
+                </p>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
 
@@ -90,37 +126,73 @@ function DivisionBracket({ bracket }: { bracket: PublicBracket }) {
   const m2 = bracket.fixtures.find((f) => f.key === 'M2')
   const third = bracket.fixtures.find((f) => f.key === 'THIRD')
   const final = bracket.fixtures.find((f) => f.key === 'FINAL')
+  const hasSemis = Boolean(m1 || m2)
+  const played = bracket.fixtures.flatMap((f) => (f.match ? [f.match] : []))
+  const slug = bracket.division.slug
 
   return (
-    <div className="flex flex-col gap-8">
-      {bracket.placings.champion && <Podium placings={bracket.placings} />}
+    <div className="flex flex-col gap-4">
+      {bracket.placings.champion && (
+        <Panel titleId={`placings-${slug}`} title="Final placings">
+          <Placings placings={bracket.placings} />
+        </Panel>
+      )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_auto_1fr]">
-        <div className="flex flex-col items-center gap-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">Semi-Finals</p>
-          {m1 && <FixtureNode fixture={m1} />}
-          {m2 && <FixtureNode fixture={m2} />}
+      <Panel
+        titleId={`bracket-${slug}`}
+        title="Bracket"
+        aside={`First to ${bracket.division.finalsRules.pointsToWin}${bracket.division.finalsRules.deuce ? '' : ', no deuce'}`}
+      >
+        <div className="relative overflow-x-auto">
+          <div
+            className={cn(
+              'grid min-w-[30rem] p-3',
+              hasSemis ? 'grid-cols-[1fr_2.5rem_1fr]' : 'grid-cols-1 sm:max-w-sm'
+            )}
+          >
+            {hasSemis && (
+              <>
+                <div className="flex flex-col">
+                  <RoundHeading>Semi-finals</RoundHeading>
+                  <div className="flex flex-1 flex-col justify-around gap-6 py-4">
+                    {m1 && <FixtureNode fixture={m1} />}
+                    {m2 && <FixtureNode fixture={m2} />}
+                  </div>
+                </div>
+                {/* Connector: a bracket joining the two semis, then a stub into the final. */}
+                <div className="flex flex-col" aria-hidden="true">
+                  <div className="h-[1.5625rem] shrink-0" />
+                  <div className="grid flex-1 translate-y-[0.6rem] grid-cols-2 py-4">
+                    <div className="my-[25%] flex flex-col">
+                      <div className="flex-1 border-y-2 border-r-2 border-[var(--color-brand-lilac-dark)]" />
+                    </div>
+                    <div className="flex flex-col">
+                      <div className="flex-1 border-b-2 border-[var(--color-brand-lilac-dark)]" />
+                      <div className="flex-1" />
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+            <div className="flex flex-col">
+              <RoundHeading>Final</RoundHeading>
+              <div className="flex flex-1 flex-col justify-center py-4">{final && <FixtureNode fixture={final} />}</div>
+            </div>
+          </div>
         </div>
+        {third && (
+          <div className="border-t border-[var(--color-line)] p-3">
+            <div className="max-w-[15rem]">
+              <FixtureNode fixture={third} />
+            </div>
+          </div>
+        )}
+      </Panel>
 
-        <div className="hidden items-center justify-center lg:flex" aria-hidden="true">
-          <div className="h-32 w-10 rounded-r-full border-y-2 border-r-2 border-dashed border-[var(--color-brand-lilac-light)]" />
-        </div>
-
-        <div className="flex flex-col items-center gap-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-ink-muted)]">Finals Day</p>
-          {final && <FixtureNode fixture={final} />}
-          {third && <FixtureNode fixture={third} />}
-        </div>
-      </div>
-
-      {bracket.fixtures.some((f) => f.match) && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {bracket.fixtures
-            .filter((f) => f.match)
-            .map((f) => (
-              <MatchCard key={f.key} match={f.match!} showDetails />
-            ))}
-        </div>
+      {played.length > 0 && (
+        <Panel titleId={`details-${slug}`} title="Match details">
+          <MatchTable matches={played} lead="court-and-time" label="Knockout matches" />
+        </Panel>
       )}
     </div>
   )
@@ -131,23 +203,21 @@ export default async function BracketPage() {
 
   return (
     <PageGate pageKey="bracket">
-      <main className="relative overflow-hidden pb-20">
-        <Snowfall />
+      <main className="mx-auto max-w-5xl px-4 pt-10 pb-20 sm:px-6">
+        <ResultsPageHeader
+          title="Semi-Finals and Finals"
+          description="The top pairs from the round robin go through. Semi-final 1 is rank 1 against rank 4, and semi-final 2 is rank 2 against rank 3. The winners play for the championship and the losers play for third place."
+        />
 
-        <section className="relative z-10 mx-auto max-w-5xl px-4 pt-14 pb-8 sm:px-6">
-          <SectionHeading
-            eyebrow="Bracket"
-            title="Semis & Finals"
-            level={1}
-            description="Top 4 from the round robin: M1 is Rank 1 v Rank 4, M2 is Rank 2 v Rank 3. Losers battle for 3rd, winners play the championship — first to 21, no deuce."
-          />
-        </section>
-
-        <section aria-label="Knockout brackets" className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6">
+        <section aria-label="Knockout brackets" className="mt-5">
           {brackets.length === 0 ? (
-            <EmptyState icon={<TrophyIcon size={30} />} title="The bracket isn't set yet" description="It fills in once the round robin standings are final." />
+            <EmptyNotice
+              title="The bracket is not set yet"
+              description="It fills in once the round-robin standings are final."
+            />
           ) : (
             <Tabs
+              variant="line"
               items={brackets.map((bracket) => ({
                 id: bracket.division.slug,
                 label: bracket.division.name,

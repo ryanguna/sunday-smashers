@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { SectionHeading, Snowfall } from '@/components/ui'
+import { ResultsPageHeader } from '@/components/results'
 import { getDivisions, getLiveMatches } from '@/lib/public-data'
 import { LiveScores } from './LiveScores'
 import { PageGate } from '@/components/PageGate'
@@ -17,19 +17,12 @@ export default async function LivePage() {
 
   return (
     <PageGate pageKey="live">
-      <main className="relative overflow-hidden pb-20">
-        <Snowfall />
-
-        <section className="relative z-10 mx-auto max-w-5xl px-4 pt-14 pb-8 sm:px-6">
-          <SectionHeading
-            eyebrow="Live"
-            title="Live Scores"
-            level={1}
-            description="In-progress matches update automatically — no need to refresh."
-          />
-        </section>
-
-        <section aria-label="Live matches" className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6">
+      <main className="mx-auto max-w-5xl px-4 pt-10 pb-20 sm:px-6">
+        <ResultsPageHeader
+          title="Live Scores"
+          description="Matches in play, by division. Scores update by themselves."
+        />
+        <section aria-label="Live matches" className="mt-5">
           <LiveScores initial={matches} divisionNames={divisionNames} />
         </section>
       </main>
