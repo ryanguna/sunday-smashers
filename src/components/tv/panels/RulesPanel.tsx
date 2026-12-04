@@ -4,7 +4,7 @@ import { RacketIcon, ShuttlecockIcon, SnowflakeIcon } from '@/components/icons'
 const RULES: { icon: typeof RacketIcon; text: string }[] = [
   {
     icon: ShuttlecockIcon,
-    text: 'Round robin elimination games are first to 15 points, no deuce.',
+    text: 'Round robin elimination games are first to 21 points, no deuce.',
   },
   {
     icon: RacketIcon,

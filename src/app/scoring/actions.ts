@@ -15,7 +15,9 @@ import {
   type ScoringTeam,
 } from '@/lib/scoring'
 import type { StageRules } from '@/lib/draw'
+import type { MatchRow } from '@/lib/supabase/types'
 import { advanceKnockoutForMatch } from '@/lib/knockout-advance'
+import { createAdminClient } from '@/lib/supabase/admin'
 
 /**
  * Write actions behind the courtside scoring console.
@@ -124,7 +126,7 @@ export async function saveScore(payload: SaveScorePayload): Promise<ScoringActio
         message: 'You are signed out — sign in again to save the score.',
       }
 
-    const guard = payload.knownRevision
+    let guard = payload.knownRevision
 
     // `score_events` is written BEFORE the matches patch, and the order is
     // load-bearing. Both score_events policies require the parent match to be
@@ -133,24 +135,59 @@ export async function saveScore(payload: SaveScorePayload): Promise<ScoringActio
     // refuse the rally log for the very point that won the match, leaving every
     // completed match with a permanently short log and the console erroring on
     // retry at match point.
-    if (guard) {
+    const { data: currentRow } = await supabase
+      .from('matches')
+      .select('updated_at, status, started_at')
+      .eq('id', matchId)
+      .maybeSingle()
+    const current = currentRow as
+      | { updated_at: string | null; status: MatchRow['status']; started_at: string | null }
+      | null
+    if (!current) return { ok: false, message: DENIED }
+
+    let seen = current.updated_at ?? null
+    if (guard && seen && seen !== guard) {
       // The replace below is destructive, so before touching it confirm the
       // match row has not moved under this phone. Without this the reordering
       // would let a stale console wipe another official's rally log before the
       // guarded matches update had a chance to reject the save.
-      const { data: current } = await supabase
+      const verdict = await classifyStaleWrite(supabase, matchId, user.id)
+      if (verdict === 'denied') return { ok: false, message: DENIED }
+      if (verdict === 'conflict') return { ok: false, conflict: true, message: CONFLICT }
+      // 'mine' — our own earlier save landed and the reply was lost. Replaying
+      // the same payload is exactly what the console is meant to do.
+    }
+
+    // The rally log can only be written while the match is `in_progress`
+    // (RLS on `score_events`). A fixture starts life `scheduled`, and nothing
+    // else ever opened it, so a duty official's very first point was refused.
+    // The same wall stopped "Undo last point" straight after the winning
+    // point, because by then the match was `completed`. Open it here, as the
+    // first step of the save. `started_at` is stamped once and then kept, so
+    // the courtside clock does not restart.
+    if (current.status !== 'in_progress') {
+      const { data: opened, error: openError } = await supabase
         .from('matches')
-        .select('updated_at')
+        .update({
+          status: 'in_progress',
+          started_at: current.started_at ?? new Date().toISOString(),
+        })
         .eq('id', matchId)
-        .maybeSingle()
-      const seen = (current as { updated_at?: string | null } | null)?.updated_at ?? null
-      if (seen && seen !== guard) {
-        const verdict = await classifyStaleWrite(supabase, matchId, user.id)
-        if (verdict === 'denied') return { ok: false, message: DENIED }
-        if (verdict === 'conflict') return { ok: false, conflict: true, message: CONFLICT }
-        // 'mine' — our own earlier save landed and the reply was lost. Replaying
-        // the same payload is exactly what the console is meant to do.
+        .eq('status', current.status)
+        .select('updated_at')
+      if (openError) return { ok: false, message: friendlyError(openError.message) }
+      if (!opened || opened.length === 0) {
+        return {
+          ok: false,
+          message:
+            current.status === 'scheduled'
+              ? DENIED
+              : 'This result has already been submitted on the scoresheet, so it can no longer be changed courtside. Ask an organiser to correct it.',
+        }
       }
+      seen = (opened[0] as { updated_at?: string | null }).updated_at ?? null
+      // We just moved the row ourselves; the guarded write below must expect it.
+      if (guard) guard = seen
     }
 
     // Full replace — see the note at the top of this file.
@@ -232,7 +269,13 @@ export async function saveScore(payload: SaveScorePayload): Promise<ScoringActio
     // stands and the umpire is told the bracket needs an admin.
     let advanceWarning: string | null = null
     if (board.complete) {
-      const advance = await advanceKnockoutForMatch(supabase, matchId)
+      // The duty official on a semi is not on the Final's roster, and the
+      // fixture guard stops anyone but an organiser changing a match's teams,
+      // so with the official's own session the Final was never filled in.
+      // The result has just been written under the official's own RLS, and
+      // the advance only copies decided semi results into empty slots, so it
+      // runs with the server's service-role client when that is configured.
+      const advance = await advanceKnockoutForMatch(createAdminClient() ?? supabase, matchId)
       if (!advance.ok) {
         advanceWarning = advance.message ?? 'The bracket could not be updated.'
       } else if (advance.updated > 0) {

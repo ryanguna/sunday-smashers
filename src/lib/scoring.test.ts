@@ -483,9 +483,9 @@ describe('match record mapping', () => {
     })
   })
 
-  it('leaves an untouched match as scheduled', () => {
+  it('keeps a match in progress at 0-0 once the console has saved it', () => {
     const board = deriveScoreboard(createScoringState(config()))
-    expect(matchScorePatch(board, config()).status).toBe('scheduled')
+    expect(matchScorePatch(board, config()).status).toBe('in_progress')
   })
 
   it('writes the winner when the target is reached', () => {
