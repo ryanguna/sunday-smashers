@@ -1,0 +1,177 @@
+/*
+ * Court paperwork: one running sheet per court, plus a result slip per match.
+ *
+ * On screen it is a preview. On paper it is black ink on white, one court per
+ * page, with the slips ruled so they can be cut apart.
+ */
+
+.doc {
+  color: #1b1230;
+}
+
+.sheet,
+.slipPage {
+  background: #fff;
+  border: 1px solid #c9c2de;
+  border-radius: 6px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.table th,
+.table td {
+  border: 1px solid #1b1230;
+  padding: 4px 5px;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.table th {
+  background: #ece8f7;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+}
+
+.small {
+  font-size: 10px;
+  color: #3b3558;
+}
+
+.scoreBox {
+  height: 30px;
+}
+
+.slipGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+}
+
+.slip {
+  border: 1px dashed #1b1230;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.3;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.slipScore {
+  display: inline-block;
+  width: 46px;
+  height: 34px;
+  border: 1.5px solid #1b1230;
+}
+
+.tick {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid #1b1230;
+  vertical-align: middle;
+}
+
+.rule {
+  display: inline-block;
+  border-bottom: 1px solid #1b1230;
+  min-width: 120px;
+  height: 18px;
+  vertical-align: bottom;
+}
+
+@media print {
+  :global(body) {
+    background: #fff !important;
+  }
+
+  /* Only the site's own header and footer, which are direct children of body. */
+  :global(body > header),
+  :global(body > footer),
+  :global([data-print-hide]) {
+    display: none !important;
+  }
+
+  :global(body > div) {
+    flex: none !important;
+  }
+
+  :global(main) {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+
+  .doc {
+    color: #000;
+  }
+
+  .sheet,
+  .slipPage {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    margin: 0;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .sheet:last-child,
+  .slipPage:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .table {
+    font-size: 9pt;
+    line-height: 1.15;
+  }
+
+  /* Tight enough that a court's 19 matches fit on one A4 page. */
+  .table td {
+    padding: 0.8mm 1.5mm;
+    height: 11mm;
+  }
+
+  .table th {
+    font-size: 7.5pt;
+    background: #e6e6e6 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .table thead {
+    display: table-header-group;
+  }
+
+  .table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .small {
+    font-size: 7.5pt;
+    line-height: 1.15;
+    color: #000;
+  }
+
+  .slip {
+    font-size: 9.5pt;
+    height: 66mm;
+    overflow: hidden;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
