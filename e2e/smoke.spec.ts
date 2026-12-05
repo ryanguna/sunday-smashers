@@ -35,6 +35,8 @@ const GATED_ROUTES = [
   '/scoring',
   '/tabulator',
   '/scoresheets',
+  '/court-sheets',
+  '/tv',
 ] as const
 
 /**

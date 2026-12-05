@@ -11,7 +11,7 @@ import {
 describe('ADMIN_NAV', () => {
   it('points every entry inside /admin, or at a role-gated console', () => {
     for (const item of ADMIN_NAV) {
-      expect(item.href.startsWith('/admin') || item.href === '/tabulator').toBe(true)
+      expect(item.href.startsWith('/admin') || item.href === '/tabulator' || item.href === '/court-sheets').toBe(true)
     }
   })
 

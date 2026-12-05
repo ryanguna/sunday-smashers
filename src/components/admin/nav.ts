@@ -108,6 +108,13 @@ export const ADMIN_NAV: AdminNavItem[] = [
     group: 'Tournament day',
   },
   {
+    href: '/court-sheets',
+    label: 'Court Sheets',
+    description: 'Print a running sheet per court and a result slip per match.',
+    icon: RacketIcon,
+    group: 'Tournament day',
+  },
+  {
     href: '/tabulator',
     label: 'Tabulator',
     description: 'Verify scoresheets and resolve disputes.',
