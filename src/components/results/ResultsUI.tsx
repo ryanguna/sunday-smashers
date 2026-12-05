@@ -279,14 +279,15 @@ export function SegmentedControl<T extends string>({
 }: {
   label: string
   options: readonly { value: T; label: string }[]
-  value: T
+  /** `null` when nothing is chosen yet. */
+  value: T | null
   onChange: (value: T) => void
 }) {
   return (
     <div
       role="group"
       aria-label={label}
-      className="flex w-full overflow-hidden rounded-[var(--radius-sm)] border border-[var(--color-brand-lilac)] bg-white sm:inline-flex sm:w-auto"
+      className="flex w-full overflow-hidden rounded-[var(--radius-sm)] border border-[var(--color-brand-lilac)] bg-white sm:inline-flex sm:w-auto sm:self-start"
     >
       {options.map((option) => {
         const selected = option.value === value

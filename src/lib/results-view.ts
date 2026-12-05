@@ -134,3 +134,135 @@ export function buildCrosstable(
   }
   return cells
 }
+
+// ---------------------------------------------------------------------------
+// Schedule page views
+// ---------------------------------------------------------------------------
+
+export interface ScheduleGridRow {
+  key: string
+  time: string | null
+  label: string | null
+  /** One entry per court, in `courts` order. Usually one match, or none. */
+  cells: PublicMatch[][]
+  /** Every match in the row has a result. */
+  finished: boolean
+}
+
+export interface ScheduleGrid {
+  courts: string[]
+  rows: ScheduleGridRow[]
+}
+
+/** The day as a timetable: one row per time slot, one column per court. */
+export function buildScheduleGrid(matches: readonly PublicMatch[]): ScheduleGrid {
+  const courts = [...new Set(matches.map((m) => m.court).filter((c): c is string => Boolean(c)))].sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true }),
+  )
+  const rows = groupMatchesBySlot(matches.filter((m) => m.court)).map((group) => ({
+    key: group.key,
+    time: group.time,
+    label: group.label,
+    cells: courts.map((court) => group.matches.filter((m) => m.court === court)),
+    finished: group.matches.every((m) => isMatchDecided(m.status)),
+  }))
+  return { courts, rows }
+}
+
+/**
+ * The key of the slot being played: the first one with a match still to
+ * finish. `null` before the first result (nothing to skip past yet) and once
+ * everything is done.
+ */
+export function currentSlotKey(groups: readonly SlotGroup[]): string | null {
+  const anyResult = groups.some((g) => g.matches.some((m) => isMatchDecided(m.status)))
+  if (!anyResult) return null
+  return groups.find((g) => g.matches.some((m) => !isMatchDecided(m.status)))?.key ?? null
+}
+
+export interface SchedulePair {
+  id: string
+  name: string
+  division: string
+  players: string
+}
+
+/** Every pair that appears in the schedule, by division then name. */
+export function pairsInSchedule(matches: readonly PublicMatch[]): SchedulePair[] {
+  const pairs = new Map<string, SchedulePair>()
+  for (const match of matches) {
+    for (const team of [match.teamA, match.teamB]) {
+      if (team && !pairs.has(team.id)) {
+        pairs.set(team.id, {
+          id: team.id,
+          name: team.name,
+          division: team.division,
+          players: team.players.map((p) => p.name).join(' / '),
+        })
+      }
+    }
+  }
+  return [...pairs.values()].sort(
+    (a, b) => a.division.localeCompare(b.division) || a.name.localeCompare(b.name),
+  )
+}
+
+const DUTY_NAME: Record<PublicMatch['duties'][number]['role'], string> = {
+  umpire_scorer: 'Umpire',
+  scoresheet: 'Scoresheet',
+  line_judge: 'Line judge',
+}
+
+export interface ItineraryItem {
+  match: PublicMatch
+  kind: 'play' | 'officiate'
+  /** Playing: the other pair's name. */
+  opponent: string | null
+  /** Playing, once decided: did this pair win? */
+  won: boolean | null
+  /** Officiating: who does what, e.g. "Sam: Umpire". */
+  duties: string[]
+}
+
+/**
+ * One pair's whole day in time order: the matches they play and the matches
+ * their players officiate. The second half is what people forget, and the
+ * search box cannot find it because it only looks at who is playing.
+ */
+export function pairItinerary(matches: readonly PublicMatch[], teamId: string): ItineraryItem[] {
+  const team = matches.flatMap((m) => [m.teamA, m.teamB]).find((t) => t?.id === teamId)
+  if (!team) return []
+  const playerIds = new Set(team.players.map((p) => p.id).filter(Boolean))
+
+  const items: ItineraryItem[] = []
+  for (const match of matches) {
+    const side = match.teamA?.id === teamId ? 'A' : match.teamB?.id === teamId ? 'B' : null
+    if (side) {
+      const other = side === 'A' ? match.teamB : match.teamA
+      const otherSource = side === 'A' ? match.sourceB : match.sourceA
+      const decided = isMatchDecided(match.status) && match.winnerTeamId != null
+      items.push({
+        match,
+        kind: 'play',
+        opponent: other?.name ?? otherSource ?? 'TBC',
+        won: decided ? match.winnerTeamId === teamId : null,
+        duties: [],
+      })
+      continue
+    }
+    const mine = match.duties.filter((d) => d.playerId && playerIds.has(d.playerId))
+    if (mine.length > 0) {
+      items.push({
+        match,
+        kind: 'officiate',
+        opponent: null,
+        won: null,
+        duties: mine.map((d) => `${d.playerName}: ${DUTY_NAME[d.role]}`),
+      })
+    }
+  }
+  return items.sort(
+    (a, b) =>
+      (a.match.slotIndex ?? Number.MAX_SAFE_INTEGER) - (b.match.slotIndex ?? Number.MAX_SAFE_INTEGER),
+  )
+}
