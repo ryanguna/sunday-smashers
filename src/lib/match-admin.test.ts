@@ -24,6 +24,7 @@ import {
   suggestWinner,
   summariseResult,
   validateResult,
+  finishedScoreProblem,
   whereAndWhen,
   type AdminMatchRow,
   type ResultDraft,
@@ -393,6 +394,52 @@ describe('validating a result', () => {
     expect(result.errors.join(' ')).toContain('fewer points')
   })
 
+  it('blocks a score short of the target as a likely typing mistake', () => {
+    const result = validateResult(row({ pointsToWin: 21 }), draft({ scoreA: 20, scoreB: 18 }))
+    expect(result.ok).toBe(false)
+    expect(result.errors.join(' ')).toContain('not a finished game')
+  })
+
+  it('lets the organiser save a short score when the game was stopped early', () => {
+    const result = validateResult(
+      row({ pointsToWin: 21 }),
+      draft({ scoreA: 17, scoreB: 14, stoppedEarly: true }),
+    )
+    expect(result.ok).toBe(true)
+    expect(result.warnings.join(' ')).toContain('stopped early')
+  })
+
+  it('never accepts a score past the target with no deuce, even when stopped early', () => {
+    const result = validateResult(
+      row({ pointsToWin: 21 }),
+      draft({ scoreA: 22, scoreB: 20, stoppedEarly: true }),
+    )
+    expect(result.ok).toBe(false)
+    expect(result.errors.join(' ')).toContain('cannot be a final score')
+  })
+
+  it('knows where a game ends with and without deuce', () => {
+    const plain = { pointsToWin: 21, deuce: false, cap: null }
+    expect(finishedScoreProblem(plain, 21, 20)).toBeNull()
+    expect(finishedScoreProblem(plain, 21, 0)).toBeNull()
+    expect(finishedScoreProblem(plain, 20, 18)).toBe('short')
+    expect(finishedScoreProblem(plain, 22, 20)).toBe('over')
+
+    const deuce = { pointsToWin: 21, deuce: true, cap: 30 }
+    expect(finishedScoreProblem(deuce, 21, 19)).toBeNull()
+    expect(finishedScoreProblem(deuce, 21, 20)).toBe('short')
+    expect(finishedScoreProblem(deuce, 24, 22)).toBeNull()
+    expect(finishedScoreProblem(deuce, 25, 20)).toBe('over')
+    expect(finishedScoreProblem(deuce, 30, 29)).toBeNull()
+    expect(finishedScoreProblem(deuce, 31, 29)).toBe('over')
+  })
+
+  it('reopens a saved short result with the stopped-early box still ticked', () => {
+    const saved = row({ pointsToWin: 21, status: 'completed', scoreA: 17, scoreB: 14, winnerTeamId: 'team-a' })
+    expect(draftFromRow(saved).stoppedEarly).toBe(true)
+    expect(draftFromRow(row({ pointsToWin: 21, status: 'completed', scoreA: 21, scoreB: 14 })).stoppedEarly).toBe(false)
+  })
+
   it('insists on knowing which pair did not play', () => {
     expect(validateResult(row(), draft({ status: 'forfeited' })).ok).toBe(false)
     expect(validateResult(row(), draft({ status: 'walkover' })).ok).toBe(false)
@@ -409,10 +456,10 @@ describe('validating a result', () => {
     expect(validateResult(undecided, draft({ status: 'cancelled' })).ok).toBe(true)
   })
 
-  it('warns when a completed win falls short of points_to_win', () => {
+  it('points to a retirement or the stopped-early box when a win falls short', () => {
     const result = validateResult(row(), draft({ scoreA: 11, scoreB: 4 }))
-    expect(result.ok).toBe(true)
-    expect(result.warnings.join(' ')).toContain('retirement')
+    expect(result.ok).toBe(false)
+    expect(result.errors.join(' ')).toContain('stopped early')
   })
 
   it('warns that a 0–0 retirement is probably a walkover', () => {

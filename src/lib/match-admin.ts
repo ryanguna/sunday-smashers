@@ -305,6 +305,12 @@ export interface ResultDraft {
   /** The pair at fault, or for a retirement the pair that stopped. */
   offender: MatchSide | null
   reason: string
+  /**
+   * The organiser has said this game was stopped before either pair reached
+   * the target (a time limit, say) and the score stands as final. Without it
+   * a short score is treated as a typing mistake and blocks the save.
+   */
+  stoppedEarly?: boolean
 }
 
 /** The `matches` row update. Mirrors `MatchScorePatch` in `@/lib/scoring`. */
@@ -335,6 +341,14 @@ export function draftFromRow(row: AdminMatchRow): ResultDraft {
     offender:
       offender ?? (row.status === 'retired' && winner ? otherMatchSide(winner) : null),
     reason: row.forfeitReason ?? '',
+    // A completed result already saved short of the target can only have got
+    // there through the stopped-early override, so reopen it with the box
+    // still ticked rather than making the organiser re-justify it.
+    stoppedEarly:
+      row.status === 'completed' &&
+      row.scoreA !== row.scoreB &&
+      finishedScoreProblem(row, Math.max(row.scoreA, row.scoreB), Math.min(row.scoreA, row.scoreB)) ===
+        'short',
   }
 }
 
@@ -421,6 +435,34 @@ export function resolveResult(row: AdminMatchRow, draft: ResultDraft): MatchResu
   }
 }
 
+/**
+ * Why a winning score cannot be the end of a game under this match's rules,
+ * or `null` when it can.
+ *
+ *   - `short` — the winner has not reached the target. Possible in real life
+ *     (a game stopped on time), so the organiser may override it.
+ *   - `over`  — the score runs past where the game must have ended. Never
+ *     possible, and the database refuses it, so it always blocks.
+ */
+export function finishedScoreProblem(
+  row: Pick<AdminMatchRow, 'pointsToWin' | 'deuce' | 'cap'>,
+  winningScore: number,
+  losingScore: number,
+): 'short' | 'over' | null {
+  const target = row.pointsToWin
+  if (winningScore < target) return 'short'
+  if (!row.deuce) return winningScore === target ? null : 'over'
+
+  // With deuce the game ends at the target with a two-point lead, at the
+  // first two-point lead after that, or at the cap.
+  const cap = row.cap ?? target + 9
+  if (winningScore > cap) return 'over'
+  if (winningScore === cap) return null
+  const lead = winningScore - losingScore
+  if (winningScore === target) return lead >= 2 ? null : 'short'
+  return lead === 2 ? null : lead < 2 ? 'short' : 'over'
+}
+
 /** The higher score, or `null` on a tie. Only ever a suggestion. */
 export function suggestWinner(scoreA: number, scoreB: number): MatchSide | null {
   if (scoreA === scoreB) return null
@@ -463,10 +505,21 @@ export function validateResult(row: AdminMatchRow, draft: ResultDraft): ResultVa
       if (winningScore < losingScore) {
         errors.push('The winner you picked has fewer points than the other pair.')
       }
-      if (winningScore < row.pointsToWin) {
-        warnings.push(
-          `${teamForSide(row, winner).name} won on ${winningScore}, short of the ${row.pointsToWin} this match plays to. Record a retirement instead if they stopped early.`,
+      const problem =
+        winningScore >= losingScore ? finishedScoreProblem(row, winningScore, losingScore) : null
+      if (problem === 'over') {
+        errors.push(
+          `${winningScore}–${losingScore} cannot be a final score: this match is first to ${row.pointsToWin}${row.deuce ? ' with deuce' : ' with no deuce'}. Check the slip.`,
         )
+      } else if (problem === 'short') {
+        const message = `${winningScore}–${losingScore} is not a finished game: this match is first to ${row.pointsToWin}${row.deuce ? ' with deuce' : ''}.`
+        if (draft.stoppedEarly) {
+          warnings.push(`${message} It will be saved as final because the game was stopped early.`)
+        } else {
+          errors.push(
+            `${message} Check the slip, or tick "stopped early" if the game ended on time.`,
+          )
+        }
       }
     }
     if (draft.scoreA !== scoreA || draft.scoreB !== scoreB) {

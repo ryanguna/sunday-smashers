@@ -357,11 +357,13 @@ async function loadLive(): Promise<DrawWorkbenchRows> {
           id: match.id,
           stage: match.stage,
           hasResult: isDecided(match.status),
+          isPlaced: match.court_id !== null || match.time_slot_id !== null,
         })),
         publishedKnockout: knockout.map((match) => ({
           id: match.id,
           stage: match.stage,
           hasResult: isDecided(match.status),
+          isPlaced: match.court_id !== null || match.time_slot_id !== null,
         })),
         playedElims: elims
           .filter((match) => !disputed.has(match.id))

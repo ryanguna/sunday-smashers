@@ -12,6 +12,7 @@ const DESTRUCTIVE_PHRASE = 'REPLACE'
 export interface PublishConfirmation {
   confirmReplace: boolean
   confirmDestroyResults: boolean
+  confirmDiscardSchedule: boolean
 }
 
 /**
@@ -19,8 +20,9 @@ export interface PublishConfirmation {
  *
  * Publishing is what makes a draw public, so the modal always spells that
  * out. It then escalates: replacing an untouched draw needs one tick;
- * replacing a draw with recorded results needs a second tick *and* the word
- * REPLACE typed out, because those results are deleted for good.
+ * replacing a draw that is already on the timetable, or one with recorded
+ * results, needs a second tick *and* the word REPLACE typed out, because the
+ * courts, times, duty roster and results are deleted for good.
  */
 export interface PublishDrawModalProps {
   open: boolean
@@ -55,6 +57,7 @@ function PublishDrawModalContent({
 }: PublishDrawModalProps) {
   const [confirmReplace, setConfirmReplace] = useState(false)
   const [confirmDestroy, setConfirmDestroy] = useState(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [phrase, setPhrase] = useState('')
 
   const safety = useMemo(
@@ -62,11 +65,15 @@ function PublishDrawModalContent({
       publishSafety(existing, {
         confirmReplace,
         confirmDestroyResults: confirmDestroy,
+        confirmDiscardSchedule: confirmDiscard,
       }),
-    [existing, confirmReplace, confirmDestroy]
+    [existing, confirmReplace, confirmDestroy, confirmDiscard]
   )
 
-  const phraseOk = !safety.destructive || phrase.trim().toUpperCase() === DESTRUCTIVE_PHRASE
+  // Losing a built timetable is as hard to undo on match day as losing
+  // results, so it gets the same typed confirmation.
+  const needsPhrase = safety.destructive || safety.discardsSchedule
+  const phraseOk = !needsPhrase || phrase.trim().toUpperCase() === DESTRUCTIVE_PHRASE
   const canPublish = safety.canPublish && phraseOk && fixtureCount > 0
 
   const label = kind === 'round-robin' ? 'round robin draw' : 'knockout bracket'
@@ -105,8 +112,27 @@ function PublishDrawModalContent({
           </label>
         )}
 
-        {safety.destructive && (
+        {needsPhrase && (
           <div className="flex flex-col gap-2.5 rounded-[var(--radius-md)] bg-[var(--color-danger-bg)] p-3">
+            {safety.discardsSchedule && (
+              <label className="flex items-start gap-2.5 text-sm text-[var(--color-danger)]">
+                <input
+                  type="checkbox"
+                  checked={confirmDiscard}
+                  onChange={(event) => setConfirmDiscard(event.target.checked)}
+                  className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--color-danger)]"
+                />
+                <span>
+                  I understand that{' '}
+                  <span className="font-bold">
+                    the courts, times and duty roster for {safety.placedCount} fixture
+                    {safety.placedCount === 1 ? '' : 's'} will be lost
+                  </span>{' '}
+                  and the timetable must be built again.
+                </span>
+              </label>
+            )}
+            {safety.destructive && (
             <label className="flex items-start gap-2.5 text-sm text-[var(--color-danger)]">
               <input
                 type="checkbox"
@@ -123,6 +149,7 @@ function PublishDrawModalContent({
                 and cannot be recovered.
               </span>
             </label>
+            )}
             <label className="text-sm text-[var(--color-danger)]">
               <span className="mb-1 block font-bold">
                 Type {DESTRUCTIVE_PHRASE} to confirm
@@ -133,7 +160,7 @@ function PublishDrawModalContent({
                 onChange={(event) => setPhrase(event.target.value)}
                 autoComplete="off"
                 spellCheck={false}
-                aria-label={`Type ${DESTRUCTIVE_PHRASE} to confirm deleting recorded results`}
+                aria-label={`Type ${DESTRUCTIVE_PHRASE} to confirm replacing the published draw`}
                 className="w-full rounded-[var(--radius-md)] border border-[var(--color-danger)]/40 bg-white px-3 py-2 font-[family-name:var(--font-heading)] font-bold tracking-widest text-[var(--color-plum)] outline-none focus:ring-2 focus:ring-[var(--color-danger)]"
               />
             </label>
@@ -145,21 +172,25 @@ function PublishDrawModalContent({
             Not yet
           </Button>
           <Button
-            variant={safety.destructive ? 'danger' : 'primary'}
+            variant={needsPhrase ? 'danger' : 'primary'}
             disabled={!canPublish}
             loading={busy}
             onClick={() =>
-              onConfirm({ confirmReplace, confirmDestroyResults: confirmDestroy })
+              onConfirm({
+                confirmReplace,
+                confirmDestroyResults: confirmDestroy,
+                confirmDiscardSchedule: confirmDiscard,
+              })
             }
           >
-            {safety.destructive ? (
+            {needsPhrase ? (
               <HollyIcon size={18} aria-hidden="true" />
             ) : kind === 'knockout' ? (
               <TrophyIcon size={18} aria-hidden="true" />
             ) : (
               <GiftIcon size={18} aria-hidden="true" />
             )}
-            {safety.destructive ? 'Replace and publish' : 'Publish the draw'}
+            {needsPhrase ? 'Replace and publish' : 'Publish the draw'}
           </Button>
         </div>
       </div>
