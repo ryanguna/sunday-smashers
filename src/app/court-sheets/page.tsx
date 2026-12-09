@@ -17,6 +17,7 @@ import { formatSlotTime } from '@/lib/results-view'
 import { formatTournamentDateLabel } from '@/lib/tournament'
 import { loadPublicTournamentConfig } from '@/lib/tournament-config'
 import { cn } from '@/lib/cn'
+import { pairNameByPlayer, summariseOfficials } from '@/lib/court-sheets'
 
 import styles from './court-sheets.module.css'
 
@@ -28,26 +29,26 @@ export const metadata: Metadata = {
 /** Signed-in organisers only, so never prerender. */
 export const dynamic = 'force-dynamic'
 
-type Show = 'all' | 'sheets' | 'slips'
+type Show = 'all' | 'wall' | 'desk' | 'slips'
 
 const SHOW_OPTIONS: readonly { value: Show; label: string }[] = [
-  { value: 'all', label: 'Sheets and slips' },
-  { value: 'sheets', label: 'Court sheets only' },
-  { value: 'slips', label: 'Result slips only' },
+  { value: 'all', label: 'Everything' },
+  { value: 'wall', label: 'Wall copies' },
+  { value: 'desk', label: 'Desk copies' },
+  { value: 'slips', label: 'Result slips' },
 ]
+
+/** `sheets` is the old name for the one layout there used to be. */
+function parseShow(value: string | undefined): Show {
+  if (value === 'wall' || value === 'desk' || value === 'slips') return value
+  return value === 'sheets' ? 'desk' : 'all'
+}
 
 const STAGE_NAME: Record<PublicMatch['stage'], string> = {
   elims: 'Round robin',
   semi: 'Semi-final',
   third_place: 'Third place',
   final: 'Final',
-}
-
-function officials(match: PublicMatch, role: PublicMatch['duties'][number]['role']): string {
-  return match.duties
-    .filter((d) => d.role === role && d.playerName)
-    .map((d) => d.playerName)
-    .join(', ')
 }
 
 function players(team: PublicTeam | null): string {
@@ -74,21 +75,71 @@ function hrefFor(court: string | null, show: Show): string {
   return query ? `/court-sheets?${query}` : '/court-sheets'
 }
 
-/** One page per court: every match on it, in order, with boxes for the result. */
+/** The officials cell: who is in the chair, who is on the lines. */
+function OfficialsCell({ match, pairs }: { match: PublicMatch; pairs: ReadonlyMap<string, string> }) {
+  const o = summariseOfficials(match, pairs)
+  if (!o.umpire && !o.scoresheet && !o.lines) return <>Organiser to assign</>
+  return (
+    <>
+      {o.umpireAndScoresheet ? (
+        <>
+          <span className="font-bold">Umpire and score:</span> {o.umpireAndScoresheet}
+        </>
+      ) : (
+        <>
+          {o.umpire && (
+            <>
+              <span className="font-bold">Umpire:</span> {o.umpire}
+            </>
+          )}
+          {o.umpire && o.scoresheet && <br />}
+          {o.scoresheet && (
+            <>
+              <span className="font-bold">Score:</span> {o.scoresheet}
+            </>
+          )}
+        </>
+      )}
+      {o.lines && (
+        <>
+          <br />
+          <span className="font-bold">Lines:</span> {o.lines}
+        </>
+      )}
+    </>
+  )
+}
+
+/**
+ * One page per court, every match on it in order.
+ *
+ * The wall copy is the "where do I play" poster: no score boxes, bigger type.
+ * The desk copy stays with the organiser keying results in, who writes each
+ * score down and ticks it off, so a missing slip shows as a blank row.
+ */
 function CourtSheet({
   group,
+  copy,
+  pairs,
   divisionNames,
   dateLabel,
 }: {
   group: CourtGroup
+  copy: 'wall' | 'desk'
+  pairs: ReadonlyMap<string, string>
   divisionNames: Record<string, string>
   dateLabel: string
 }) {
+  const desk = copy === 'desk'
+  const widths = desk ? [4, 12, 20, 7, 7, 20, 23, 7] : [5, 14, 27, 27, 27]
   return (
-    <section className={styles.sheet} aria-label={`${group.court} running sheet`}>
+    <section
+      className={cn(styles.sheet, !desk && styles.wall)}
+      aria-label={`${group.court} ${desk ? 'desk copy' : 'wall copy'}`}
+    >
       <div className="mb-2 flex items-end justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-extrabold leading-none" style={{ color: 'inherit' }}>
+          <h2 className={cn('font-extrabold leading-none', desk ? 'text-2xl' : 'text-4xl')} style={{ color: 'inherit' }}>
             {group.court}
           </h2>
           <p className={styles.small}>
@@ -96,77 +147,82 @@ function CourtSheet({
           </p>
         </div>
         <p className={cn(styles.small, 'text-right')}>
-          Running sheet. Stays at the court.
-          <br />
-          Write each result here and on the match slip.
+          {desk ? (
+            <>
+              Desk copy. Stays with the organiser.
+              <br />
+              Write each score as you key it in, then tick Done.
+            </>
+          ) : (
+            <>
+              Find your pair, be courtside five minutes early.
+              <br />
+              Officials: check the last column for your duty.
+            </>
+          )}
         </p>
       </div>
       <table className={styles.table}>
         <colgroup>
-          <col style={{ width: '4%' }} />
-          <col style={{ width: '13%' }} />
-          <col style={{ width: '21%' }} />
-          <col style={{ width: '7%' }} />
-          <col style={{ width: '7%' }} />
-          <col style={{ width: '21%' }} />
-          <col style={{ width: '20%' }} />
-          <col style={{ width: '7%' }} />
+          {widths.map((width, i) => (
+            <col key={i} style={{ width: `${width}%` }} />
+          ))}
         </colgroup>
         <thead>
           <tr>
             <th scope="col">#</th>
             <th scope="col">Time</th>
             <th scope="col">Pair A</th>
-            <th scope="col">Score A</th>
-            <th scope="col">Score B</th>
+            {desk && <th scope="col">Score A</th>}
+            {desk && <th scope="col">Score B</th>}
             <th scope="col">Pair B</th>
             <th scope="col">Officials</th>
-            <th scope="col">Umpire initials</th>
+            {desk && <th scope="col">Done</th>}
           </tr>
         </thead>
         <tbody>
-          {group.matches.map((match, i) => {
-            const umpire = officials(match, 'umpire_scorer')
-            const sheet = officials(match, 'scoresheet')
-            const lines = officials(match, 'line_judge')
-            return (
-              <tr key={match.id}>
-                <td className="text-center font-bold">{i + 1}</td>
-                <td>
-                  <span className="font-bold">{when(match)}</span>
-                  <br />
-                  <span className={styles.small}>{divisionNames[match.division] ?? ''}</span>
+          {group.matches.map((match, i) => (
+            <tr key={match.id}>
+              <td className="text-center font-bold">{i + 1}</td>
+              <td>
+                <span className="font-bold">{when(match)}</span>
+                <br />
+                <span className={styles.small}>{divisionNames[match.division] ?? ''}</span>
+              </td>
+              <td>
+                <span className="font-bold">{teamDisplayName(match.teamA, match.sourceA)}</span>
+                {desk && (
+                  <>
+                    <br />
+                    <span className={styles.small}>{players(match.teamA)}</span>
+                  </>
+                )}
+              </td>
+              {desk && <td className={styles.scoreBox} />}
+              {desk && <td className={styles.scoreBox} />}
+              <td>
+                <span className="font-bold">{teamDisplayName(match.teamB, match.sourceB)}</span>
+                {desk && (
+                  <>
+                    <br />
+                    <span className={styles.small}>{players(match.teamB)}</span>
+                  </>
+                )}
+              </td>
+              <td className={styles.officials}>
+                <OfficialsCell match={match} pairs={pairs} />
+              </td>
+              {desk && (
+                <td className="text-center">
+                  <span className={styles.tick} />
                 </td>
-                <td>
-                  <span className="font-bold">{teamDisplayName(match.teamA, match.sourceA)}</span>
-                  <br />
-                  <span className={styles.small}>{players(match.teamA)}</span>
-                </td>
-                <td className={styles.scoreBox} />
-                <td className={styles.scoreBox} />
-                <td>
-                  <span className="font-bold">{teamDisplayName(match.teamB, match.sourceB)}</span>
-                  <br />
-                  <span className={styles.small}>{players(match.teamB)}</span>
-                </td>
-                <td className={styles.small}>
-                  {umpire || sheet || lines ? (
-                    [umpire && `U: ${umpire}`, sheet && `S: ${sheet}`, lines && `L: ${lines}`]
-                      .filter(Boolean)
-                      .join(' \u00b7 ')
-                  ) : (
-                    'Organiser to assign'
-                  )}
-                </td>
-                <td />
-              </tr>
-            )
-          })}
+              )}
+            </tr>
+          ))}
         </tbody>
       </table>
       <p className={cn(styles.small, 'mt-1')}>
-        U = umpire, S = scoresheet, L = line judges. {group.matches[0] ? rulesLabel(group.matches[0]) : ''}. A pair
-        that is late or does not show forfeits.
+        {group.matches[0] ? rulesLabel(group.matches[0]) : ''}. A pair that is late or does not show forfeits.
       </p>
     </section>
   )
@@ -177,16 +233,16 @@ function ResultSlip({
   match,
   number,
   total,
+  pairs,
   divisionNames,
 }: {
   match: PublicMatch
   number: number
   total: number
+  pairs: ReadonlyMap<string, string>
   divisionNames: Record<string, string>
 }) {
-  const umpire = officials(match, 'umpire_scorer')
-  const sheet = officials(match, 'scoresheet')
-  const lines = officials(match, 'line_judge')
+  const o = summariseOfficials(match, pairs)
   return (
     <div className={styles.slip}>
       <div className="flex items-baseline justify-between gap-2">
@@ -234,11 +290,14 @@ function ResultSlip({
       <p className={styles.small}>Tick the winner. Write each pair&rsquo;s final score in its box.</p>
 
       <p className={cn(styles.small, 'mt-1.5')}>
-        Umpire: {umpire || '________________'} &middot; Scoresheet: {sheet || '________________'}
-        {lines && <> &middot; Lines: {lines}</>}
-      </p>
-      <p className="mt-2">
-        Umpire signature <span className={styles.rule} />
+        {o.umpireAndScoresheet ? (
+          <>Umpire and score: {o.umpireAndScoresheet}</>
+        ) : (
+          <>
+            Umpire: {o.umpire || '________________'} &middot; Score: {o.scoresheet || '________________'}
+          </>
+        )}
+        {o.lines && <> &middot; Lines: {o.lines}</>}
       </p>
       <p className={cn(styles.small, 'mt-1 font-bold')}>Hand this slip to the reception desk straight after the match.</p>
     </div>
@@ -246,7 +305,15 @@ function ResultSlip({
 }
 
 /** Slips for one court, eight to a page (two columns of four). */
-function CourtSlips({ group, divisionNames }: { group: CourtGroup; divisionNames: Record<string, string> }) {
+function CourtSlips({
+  group,
+  pairs,
+  divisionNames,
+}: {
+  group: CourtGroup
+  pairs: ReadonlyMap<string, string>
+  divisionNames: Record<string, string>
+}) {
   const pages: PublicMatch[][] = []
   for (let i = 0; i < group.matches.length; i += 8) pages.push(group.matches.slice(i, i + 8))
   return (
@@ -260,6 +327,7 @@ function CourtSlips({ group, divisionNames }: { group: CourtGroup; divisionNames
                 match={match}
                 number={p * 8 + i + 1}
                 total={group.matches.length}
+                pairs={pairs}
                 divisionNames={divisionNames}
               />
             ))}
@@ -277,7 +345,7 @@ export default async function CourtSheetsPage({
 }) {
   await requireAdminOrDemo('/court-sheets')
   const params = await searchParams
-  const show: Show = params.show === 'sheets' || params.show === 'slips' ? params.show : 'all'
+  const show = parseShow(params.show)
 
   const [matches, divisions, { dates }] = await Promise.all([
     getSchedule(),
@@ -286,6 +354,7 @@ export default async function CourtSheetsPage({
   ])
   const divisionNames = Object.fromEntries(divisions.map((d) => [d.slug, d.name]))
   const allGroups = groupMatchesByCourt(matches.filter((m) => m.court))
+  const pairs = pairNameByPlayer(matches)
   const selected = params.court && allGroups.some((g) => g.court === params.court) ? params.court : null
   const groups = selected ? allGroups.filter((g) => g.court === selected) : allGroups
   const dateLabel = formatTournamentDateLabel(dates.tournamentDate)
@@ -312,8 +381,9 @@ export default async function CourtSheetsPage({
           <div>
             <h1 className="text-2xl font-bold text-[var(--color-plum)]">Court sheets</h1>
             <p className="mt-1 max-w-2xl text-sm text-[var(--color-ink-soft)]">
-              A running sheet for each court, and a result slip for each match. Press Print, then choose
-              &ldquo;Save as PDF&rdquo; as the printer to get a PDF. Prints on A4 portrait.
+              For each court: a wall copy for players to find their games, a desk copy for the organiser
+              keying in results, and a result slip for each match. Press Print, then choose &ldquo;Save as
+              PDF&rdquo; as the printer to get a PDF. Prints on A4 portrait.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -366,8 +436,15 @@ export default async function CourtSheetsPage({
         <div className={styles.doc}>
           {groups.map((group) => (
             <Fragment key={group.court}>
-              {show !== 'slips' && <CourtSheet group={group} divisionNames={divisionNames} dateLabel={dateLabel} />}
-              {show !== 'sheets' && <CourtSlips group={group} divisionNames={divisionNames} />}
+              {(show === 'all' || show === 'wall') && (
+                <CourtSheet group={group} copy="wall" pairs={pairs} divisionNames={divisionNames} dateLabel={dateLabel} />
+              )}
+              {(show === 'all' || show === 'desk') && (
+                <CourtSheet group={group} copy="desk" pairs={pairs} divisionNames={divisionNames} dateLabel={dateLabel} />
+              )}
+              {(show === 'all' || show === 'slips') && (
+                <CourtSlips group={group} pairs={pairs} divisionNames={divisionNames} />
+              )}
             </Fragment>
           ))}
         </div>
