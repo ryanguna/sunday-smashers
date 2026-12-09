@@ -206,6 +206,11 @@ export interface PublicBracket {
 
 export interface PublicPlayerDirectoryEntry {
   team: PublicTeam
+  /**
+   * The division's display name. `team.division` is a slug in demo mode but
+   * the division's database id in live mode, so it must never be shown.
+   */
+  divisionName: string
   rank: number | null
   played: number
   wins: number
@@ -664,6 +669,7 @@ export async function getPlayersDirectory(): Promise<PublicPlayerDirectoryEntry[
       const row = rankByTeam.get(team.id)
       entries.push({
         team,
+        divisionName: bundle.division.name,
         rank: row?.rank ?? null,
         played: row?.played ?? 0,
         wins: row?.wins ?? 0,
