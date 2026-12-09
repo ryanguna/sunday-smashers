@@ -318,6 +318,13 @@ describe('demo-mode data access', () => {
     expect(serialised).not.toContain('emergency')
     expect(serialised).not.toContain('email')
   })
+
+  it('getPlayersDirectory names each division rather than leaving the page its key', async () => {
+    const directory = await getPlayersDirectory()
+    expect(new Set(directory.map((entry) => entry.divisionName))).toEqual(
+      new Set(["Men's Doubles", "Women's Doubles"]),
+    )
+  })
 })
 
 describe('matchRowToPublic', () => {

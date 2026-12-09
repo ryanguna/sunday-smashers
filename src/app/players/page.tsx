@@ -57,7 +57,7 @@ export default async function PlayersPage() {
               {[...byDivision.entries()].map(([division, entries]) => (
                 <section key={division}>
                   <h3 className="mb-3 text-xl font-extrabold text-[var(--color-plum)]">
-                    {entries[0].team.division === division ? divisionTitle(division) : division}
+                    {entries[0].divisionName}
                   </h3>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {entries
@@ -79,10 +79,4 @@ export default async function PlayersPage() {
       </main>
     </PageGate>
   )
-}
-
-function divisionTitle(slug: string): string {
-  if (slug === 'mens_doubles') return "Men's Doubles"
-  if (slug === 'womens_doubles') return "Women's Doubles"
-  return slug
 }
