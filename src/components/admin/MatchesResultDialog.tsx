@@ -7,6 +7,7 @@ import { cn } from '@/lib/cn'
 import {
   describeResultChange,
   draftFromRow,
+  finishedScoreProblem,
   MATCH_STATUS_BLURBS,
   MATCH_STATUS_LABELS,
   needsOffender,
@@ -124,6 +125,15 @@ export function MatchesResultDialog({
   const overwrites = overwritesVerifiedScoresheet(row, patch)
   const blocked = !validation.ok || (overwrites && !acknowledged)
 
+  // Offer the override only when it is the thing standing in the way: a
+  // completed score with a clear leader who has not reached the target.
+  const leading = Math.max(draft.scoreA, draft.scoreB)
+  const trailing = Math.min(draft.scoreA, draft.scoreB)
+  const shortScore =
+    draft.status === 'completed' &&
+    leading !== trailing &&
+    finishedScoreProblem(row, leading, trailing) === 'short'
+
   const showScores = draft.status === 'completed' || draft.status === 'retired'
   const normalised = normalisesScore(draft.status)
 
@@ -201,7 +211,9 @@ export function MatchesResultDialog({
                   inputMode="numeric"
                   min={0}
                   value={draft.scoreA}
-                  onChange={(event) => patchDraft({ scoreA: Number(event.target.value) })}
+                  onChange={(event) =>
+                    patchDraft({ scoreA: Number(event.target.value), stoppedEarly: false })
+                  }
                   className={inputClasses}
                 />
               </div>
@@ -215,7 +227,9 @@ export function MatchesResultDialog({
                   inputMode="numeric"
                   min={0}
                   value={draft.scoreB}
-                  onChange={(event) => patchDraft({ scoreB: Number(event.target.value) })}
+                  onChange={(event) =>
+                    patchDraft({ scoreB: Number(event.target.value), stoppedEarly: false })
+                  }
                   className={inputClasses}
                 />
               </div>
@@ -238,6 +252,21 @@ export function MatchesResultDialog({
               value={draft.winner ?? suggestWinner(draft.scoreA, draft.scoreB)}
               onChange={(winner) => patchDraft({ winner })}
             />
+          )}
+
+          {shortScore && (
+            <label className="flex items-start gap-2.5 rounded-[var(--radius-md)] bg-[var(--color-warn-bg)] p-3 text-sm text-[var(--color-warn)]">
+              <input
+                type="checkbox"
+                checked={draft.stoppedEarly === true}
+                onChange={(event) => patchDraft({ stoppedEarly: event.target.checked })}
+                className="mt-0.5 h-5 w-5 shrink-0"
+              />
+              <span>
+                <span className="font-bold">Stopped early.</span> The game ended before either pair
+                reached {row.pointsToWin}, for example on a time limit, and this score is final.
+              </span>
+            </label>
           )}
 
           {draft.status !== 'scheduled' && (

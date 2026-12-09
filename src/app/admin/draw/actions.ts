@@ -97,6 +97,7 @@ function toSummaries(rows: readonly MatchRow[]): ExistingMatchSummary[] {
   return rows.map((row) => ({
     id: row.id,
     stage: row.stage,
+    isPlaced: row.court_id !== null || row.time_slot_id !== null,
     hasResult:
       row.status === 'completed' ||
       row.status === 'forfeited' ||
@@ -110,6 +111,7 @@ function toSummaries(rows: readonly MatchRow[]): ExistingMatchSummary[] {
 interface PublishOptions {
   confirmReplace?: boolean
   confirmDestroyResults?: boolean
+  confirmDiscardSchedule?: boolean
 }
 
 /**

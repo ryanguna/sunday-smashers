@@ -90,6 +90,7 @@ export function DrawWorkbench({
   const preview = previews[division.id] ?? null
   const summary = drawSummary(order.length)
   const safety = publishSafety(division.publishedElims)
+  const published = division.publishedElims.length
 
   function setOrder(next: string[], seed: number | null) {
     setOrders((current) => ({ ...current, [division.id]: next }))
@@ -282,7 +283,7 @@ export function DrawWorkbench({
               <>
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <Button
-                    variant={safety.destructive ? 'danger' : 'festive'}
+                    variant={safety.destructive || safety.discardsSchedule ? 'danger' : 'festive'}
                     onClick={() => setModalOpen(true)}
                     disabled={eligible.length < 2}
                   >
@@ -298,13 +299,26 @@ export function DrawWorkbench({
             ) : (
               <EmptyState
                 icon={<ShuttlecockIcon size={30} />}
-                title="No preview yet"
-                description="Hit Generate preview to see every fixture, round by round. Nothing is saved until you publish."
+                title={published > 0 ? 'This draw is already published' : 'No preview yet'}
+                description={
+                  published > 0
+                    ? `The ${published} published fixture${published === 1 ? ' is' : 's are'} on the schedule, not on this page. Generate a preview only if you mean to replace ${published === 1 ? 'it' : 'them'}. Nothing is saved until you publish.`
+                    : 'Hit Generate preview to see every fixture, round by round. Nothing is saved until you publish.'
+                }
                 action={
-                  <Button onClick={generate} disabled={order.length < 2}>
-                    <SparkleIcon size={18} aria-hidden="true" />
-                    Generate preview
-                  </Button>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {published > 0 && (
+                      <Button href="/admin/schedule">View the published schedule</Button>
+                    )}
+                    <Button
+                      variant={published > 0 ? 'ghost' : 'primary'}
+                      onClick={generate}
+                      disabled={order.length < 2}
+                    >
+                      <SparkleIcon size={18} aria-hidden="true" />
+                      Generate preview
+                    </Button>
+                  </div>
                 }
               />
             )}

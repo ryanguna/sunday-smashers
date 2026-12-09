@@ -275,7 +275,7 @@ export function KnockoutWorkbench({
           actions={
             readiness.ready ? (
               <Button
-                variant={safety.destructive ? 'danger' : 'festive'}
+                variant={safety.destructive || safety.discardsSchedule ? 'danger' : 'festive'}
                 size="sm"
                 onClick={() => setModalOpen(true)}
               >

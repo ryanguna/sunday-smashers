@@ -64,9 +64,17 @@ export interface DrawWarning {
   detail: string
 }
 
-/** Pairs that may be drawn: approved *and* paid. */
+/**
+ * Pairs that may be drawn: every approved pair, paid or not.
+ *
+ * Payment used to be a condition too, but approval is the committee's
+ * decision that a pair is playing. Dropping a confirmed pair from the draw
+ * because the treasurer has not yet ticked a box left them with no matches,
+ * which is a far worse outcome than a fee that is chased on the day. Unpaid
+ * pairs are still called out by `entryWarnings()`.
+ */
 export function eligibleTeams(teams: readonly DrawTeamEntry[]): DrawTeamEntry[] {
-  return teams.filter((team) => team.approved && team.paid)
+  return teams.filter((team) => team.approved)
 }
 
 /** Pairs held back from the draw, with the reason attached. */
@@ -74,13 +82,8 @@ export function ineligibleTeams(
   teams: readonly DrawTeamEntry[]
 ): { team: DrawTeamEntry; reason: string }[] {
   return teams
-    .filter((team) => !team.approved || !team.paid)
-    .map((team) => ({
-      team,
-      reason: !team.approved
-        ? 'Registration not approved yet'
-        : 'Entry fee still outstanding',
-    }))
+    .filter((team) => !team.approved)
+    .map((team) => ({ team, reason: 'Registration not approved yet' }))
 }
 
 export interface EntryWarningInput {
@@ -117,9 +120,9 @@ export function entryWarnings(
   if (unpaid.length > 0) {
     warnings.push({
       code: 'unpaid_teams',
-      level: 'danger',
+      level: 'warn',
       title: `${unpaid.length} approved pair${unpaid.length === 1 ? ' has' : 's have'} not paid`,
-      detail: `${unpaid.map((t) => t.name).join(', ')} — unpaid pairs are left out of the draw until the entry fee lands.`,
+      detail: `${unpaid.map((t) => t.name).join(', ')} — still included in the draw. Follow up the entry fee separately.`,
     })
   }
 
@@ -355,11 +358,25 @@ export interface ExistingMatchSummary {
   stage: MatchStage
   /** True once a score/forfeit/winner has been recorded. */
   hasResult: boolean
+  /**
+   * True once the fixture has a court or a time slot. Republishing deletes
+   * and re-inserts every fixture, so a placed fixture loses its place on the
+   * timetable and, with it, its duty roster. Optional so older callers that
+   * do not know about placement stay on the previous behaviour.
+   */
+  isPlaced?: boolean
 }
 
 export interface PublishSafety {
   existingCount: number
   resultCount: number
+  /** Existing fixtures that already have a court or a time slot. */
+  placedCount: number
+  /**
+   * Publishing would throw away a built timetable and duty roster. Needs its
+   * own explicit OK, because "no scores yet" does not make it harmless.
+   */
+  discardsSchedule: boolean
   /** Safe to publish given the confirmations supplied. */
   canPublish: boolean
   /** The admin must tick "regenerate and replace" before publishing. */
@@ -376,6 +393,8 @@ export interface PublishSafetyOptions {
   confirmReplace?: boolean
   /** The admin *also* accepted that recorded results will be destroyed. */
   confirmDestroyResults?: boolean
+  /** The admin accepted losing the courts, times and duty roster. */
+  confirmDiscardSchedule?: boolean
 }
 
 /**
@@ -383,6 +402,8 @@ export interface PublishSafetyOptions {
  *
  *   - nothing published yet          → go ahead
  *   - published, no results recorded → requires "regenerate and replace"
+ *   - published and on the timetable → also requires accepting that the
+ *                                      courts, times and duty roster are lost
  *   - published, results recorded    → blocked until the admin explicitly
  *                                      accepts destroying those results
  */
@@ -394,11 +415,18 @@ export function publishSafety(
   const resultCount = existing.filter((match) => match.hasResult).length
   const confirmReplace = options.confirmReplace ?? false
   const confirmDestroyResults = options.confirmDestroyResults ?? false
+  const confirmDiscardSchedule = options.confirmDiscardSchedule ?? false
+  const placedCount = existing.filter((match) => match.isPlaced === true).length
+  const discardsSchedule = placedCount > 0
+  const scheduleOk = !discardsSchedule || confirmDiscardSchedule
+  const fixtures = (count: number) => `${count} fixture${count === 1 ? '' : 's'}`
 
   if (existingCount === 0) {
     return {
       existingCount,
       resultCount,
+      placedCount,
+      discardsSchedule,
       canPublish: true,
       requiresReplaceConfirmation: false,
       destructive: false,
@@ -408,10 +436,28 @@ export function publishSafety(
     }
   }
 
+  if (resultCount === 0 && discardsSchedule) {
+    return {
+      existingCount,
+      resultCount,
+      placedCount,
+      discardsSchedule,
+      canPublish: confirmReplace && scheduleOk,
+      requiresReplaceConfirmation: true,
+      destructive: false,
+      level: 'danger',
+      headline: `${fixtures(placedCount)} already ${placedCount === 1 ? 'has' : 'have'} a court and a time`,
+      detail:
+        'Republishing deletes every fixture and creates new ones with no court, no time and no officials. The timetable and the duty roster would have to be built again from scratch.',
+    }
+  }
+
   if (resultCount === 0) {
     return {
       existingCount,
       resultCount,
+      placedCount,
+      discardsSchedule,
       canPublish: confirmReplace,
       requiresReplaceConfirmation: true,
       destructive: false,
@@ -425,7 +471,9 @@ export function publishSafety(
   return {
     existingCount,
     resultCount,
-    canPublish: confirmReplace && confirmDestroyResults,
+    placedCount,
+    discardsSchedule,
+    canPublish: confirmReplace && confirmDestroyResults && scheduleOk,
     requiresReplaceConfirmation: true,
     destructive: true,
     level: 'danger',

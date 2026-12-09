@@ -53,19 +53,18 @@ function team(
 const ELEVEN = Array.from({ length: 11 }, (_, i) => team(`t${i + 1}`))
 
 describe('eligibility', () => {
-  it('keeps only approved and paid pairs', () => {
+  it('draws every approved pair, whether or not the fee has landed', () => {
     const teams = [
       team('a'),
       team('b', { paid: false }),
       team('c', { approved: false }),
     ]
-    expect(eligibleTeams(teams).map((t) => t.id)).toEqual(['a'])
+    expect(eligibleTeams(teams).map((t) => t.id)).toEqual(['a', 'b'])
   })
 
   it('explains why each held-back pair is out', () => {
     const teams = [team('a'), team('b', { paid: false }), team('c', { approved: false })]
     expect(ineligibleTeams(teams)).toEqual([
-      { team: teams[1], reason: 'Entry fee still outstanding' },
       { team: teams[2], reason: 'Registration not approved yet' },
     ])
   })
@@ -76,11 +75,12 @@ describe('entryWarnings', () => {
     expect(entryWarnings([team('a'), team('b'), team('c'), team('d')])).toEqual([])
   })
 
-  it('flags unpaid approved pairs as danger', () => {
+  it('flags unpaid approved pairs without dropping them', () => {
     const warnings = entryWarnings([team('a'), team('b'), team('c', { paid: false })])
     const unpaid = warnings.find((w) => w.code === 'unpaid_teams')
-    expect(unpaid?.level).toBe('danger')
+    expect(unpaid?.level).toBe('warn')
     expect(unpaid?.detail).toContain('Pair c')
+    expect(unpaid?.detail).toContain('still included')
   })
 
   it('flags unapproved pairs and pending registrations', () => {
@@ -101,7 +101,7 @@ describe('entryWarnings', () => {
   })
 
   it('blocks when fewer than two eligible pairs remain', () => {
-    const warnings = entryWarnings([team('a'), team('b', { paid: false })])
+    const warnings = entryWarnings([team('a'), team('b', { approved: false })])
     expect(warnings[0]).toMatchObject({ code: 'too_few_teams', level: 'danger' })
   })
 
@@ -109,6 +109,9 @@ describe('entryWarnings', () => {
     expect(worstWarningLevel([])).toBeNull()
     expect(worstWarningLevel(entryWarnings(ELEVEN))).toBe('info')
     expect(worstWarningLevel(entryWarnings([team('a'), team('b'), team('c', { paid: false })]))).toBe(
+      'warn'
+    )
+    expect(worstWarningLevel(entryWarnings([team('a'), team('b', { approved: false })]))).toBe(
       'danger'
     )
   })
@@ -276,6 +279,36 @@ describe('publishSafety', () => {
     expect(safety.destructive).toBe(true)
     expect(safety.level).toBe('danger')
     expect(safety.resultCount).toBe(1)
+  })
+
+  it('demands a separate OK before throwing away a built timetable', () => {
+    const placed = (id: string): ExistingMatchSummary => ({ ...scheduled(id), isPlaced: true })
+    const existing = [placed('m1'), placed('m2'), scheduled('m3')]
+
+    const safety = publishSafety(existing, { confirmReplace: true })
+    expect(safety.canPublish).toBe(false)
+    expect(safety.discardsSchedule).toBe(true)
+    expect(safety.placedCount).toBe(2)
+    expect(safety.level).toBe('danger')
+    expect(safety.detail).toContain('duty roster')
+
+    expect(
+      publishSafety(existing, { confirmReplace: true, confirmDiscardSchedule: true }).canPublish
+    ).toBe(true)
+  })
+
+  it('keeps the timetable guard when results exist too', () => {
+    const existing: ExistingMatchSummary[] = [{ ...played('m1'), isPlaced: true }]
+    expect(
+      publishSafety(existing, { confirmReplace: true, confirmDestroyResults: true }).canPublish
+    ).toBe(false)
+    expect(
+      publishSafety(existing, {
+        confirmReplace: true,
+        confirmDestroyResults: true,
+        confirmDiscardSchedule: true,
+      }).canPublish
+    ).toBe(true)
   })
 
   it('only allows destroying results when both confirmations are given', () => {
