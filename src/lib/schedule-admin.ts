@@ -68,6 +68,8 @@ export interface ScheduleSlot {
   /** Running order of the day — smaller is earlier. */
   index: number
   label: string
+  /** When the slot starts, where the data has it. The demo schedule does not. */
+  startsAt?: string | null
 }
 
 /**

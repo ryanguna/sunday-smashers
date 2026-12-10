@@ -189,40 +189,30 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
       {
         "b": "Admin, Matches"
       },
-      " open all day."
+      " open all day. It opens on the round still waiting for slips."
     ],
     "steps": [
       {
-        "title": "Find the match",
+        "title": "Find the court's card",
         "text": [
-          "Use the court and time on the slip. Press ",
-          {
-            "b": "Result"
-          },
-          " on that row."
+          "The strip at the top shows every round: green is all in, amber is part done. Below it is one card per court for the round you are on. Match the court on the slip to the card."
         ],
         "image": {
-          "src": "/runbook/05-matches-row.png",
-          "alt": "The Matches list with Result and Move buttons on each row",
-          "width": 1515,
-          "height": 450
+          "src": "/runbook/05-desk.png",
+          "alt": "The desk view with a strip of rounds and one card per court",
+          "width": 1695,
+          "height": 720
         }
       },
       {
         "title": "Type the scores and save",
         "text": [
-          "Type each pair’s score. Check the winner matches the tick on the slip. Press ",
+          "Type each pair's score into the two boxes. Check the line underneath names the right winner. Press ",
           {
-            "b": "Save this result"
+            "b": "Save"
           },
-          "."
-        ],
-        "image": {
-          "src": "/runbook/06-result-scores.png",
-          "alt": "The Set the result window with two score boxes, the winner choice and the save button",
-          "width": 780,
-          "height": 1071
-        }
+          " or the Enter key."
+        ]
       },
       {
         "title": "Tick it off",
@@ -231,17 +221,21 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "b": "Done"
           },
-          " and files the slip. A blank row on the desk copy means a slip is missing."
+          " and files the slip. A card with no score once the next round has started is flagged at the top as a missing slip."
         ]
       },
       {
         "title": "If the system refuses the score",
         "text": [
-          "It refuses anything that is not a finished game, such as 20 to 18 or 22 to 20. Check the slip with the umpire. Only tick ",
+          "It refuses anything that is not a finished game, such as 20 to 18 or 22 to 20, and says why on the card. Check the slip with the umpire. Only if the director says the game really ended short, press ",
+          {
+            "b": "More"
+          },
+          " and tick ",
           {
             "b": "Stopped early"
           },
-          " if the director says the game really ended short."
+          "."
         ],
         "image": {
           "src": "/runbook/08-result-refused.png",
@@ -253,7 +247,11 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
       {
         "title": "No-show, withdrawal or injury",
         "text": [
-          "The director decides. Choose ",
+          "The director decides. Press ",
+          {
+            "b": "More"
+          },
+          " on the card. Choose ",
           {
             "b": "Forfeited"
           },
@@ -265,11 +263,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "b": "Retired"
           },
-          " (injury), then pick the pair. Choose ",
-          {
-            "b": "Scheduled"
-          },
-          " to clear a result entered on the wrong match."
+          " (injury), then pick the pair."
         ],
         "image": {
           "src": "/runbook/09-result-forfeit.png",
@@ -277,6 +271,20 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           "width": 780,
           "height": 1071
         }
+      },
+      {
+        "title": "Fix a wrong result",
+        "text": [
+          "Press ",
+          {
+            "b": "Correct"
+          },
+          " on the card. Change the score and save, or choose ",
+          {
+            "b": "Scheduled"
+          },
+          " to clear a result entered on the wrong match."
+        ]
       }
     ]
   },
@@ -339,7 +347,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "b": "Move"
           },
-          " on the row. Pick the new court and time. It warns you about clashes. Then tell the four players and write the change on the wall copy."
+          " on the court card. Pick the new court and time. It warns you about clashes. Then tell the four players and write the change on the wall copy."
         ],
         "image": {
           "src": "/runbook/10-move.png",
@@ -448,17 +456,17 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
 export const RUNBOOK_PROBLEMS: ReadonlyArray<readonly [string, string, string]> = [
   [
     "Wrong score was entered",
-    "Open the match in Admin, Matches. Edit the result and save again. Correct the desk copy.",
+    "In Admin, Matches, press Correct on that court's card. Change the score and save. Correct the desk copy.",
     "Keyer"
   ],
   [
     "Result entered on the wrong match",
-    "Set that match back to Scheduled, then enter the result on the right one.",
+    "Press Correct on the wrong card and choose Scheduled to clear it. Then enter the result on the right card.",
     "Keyer"
   ],
   [
     "A slip is missing",
-    "The blank row on the desk copy shows which. Marshal asks the umpire, who re-writes it from the scoresheet. If nobody recorded it, the director asks both pairs to agree the score.",
+    "The Matches page flags it at the top, and the blank row on the desk copy shows which. Marshal asks the umpire, who re-writes it from the scoresheet. If nobody recorded it, the director asks both pairs to agree the score.",
     "Checker, marshal"
   ],
   [
@@ -493,7 +501,7 @@ export const RUNBOOK_PROBLEMS: ReadonlyArray<readonly [string, string, string]> 
   ],
   [
     "One game needs to move court or time",
-    "In Admin, Matches, press Move on that match's row. Pick the new court and time. The window warns about clashes. Save, then tell the four players and write the change on the wall copy by hand.",
+    "In Admin, Matches, press Move on that match's card. Pick the new court and time. The window warns about clashes. Save, then tell the four players and write the change on the wall copy by hand.",
     "System admin"
   ],
   [

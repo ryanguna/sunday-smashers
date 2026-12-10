@@ -5,11 +5,8 @@ import {
   AdminDataErrorBanner,
   AdminDemoBanner,
   AdminEmptyState,
-  AdminPageHeader,
 } from '@/components/admin/AdminUI'
 import { MatchesConsole } from '@/components/admin/MatchesConsole'
-import { Button } from '@/components/ui'
-import { RacketIcon } from '@/components/icons'
 import { getMatchAdminData } from './data'
 
 /**
@@ -42,17 +39,6 @@ export default async function AdminMatchesPage() {
 
   return (
     <>
-      <AdminPageHeader
-        eyebrow="Every rally, put right"
-        title="Matches"
-        description="Correct a score, record a late no-show, mark a retirement or move a fixture to another court. Nothing saves until you have seen exactly what it will change."
-        actions={
-          <Button href="/scoring" variant="secondary" size="sm">
-            <RacketIcon size={16} aria-hidden="true" />
-            Courtside scoring
-          </Button>
-        }
-      />
       {isDemo && <AdminDemoBanner />}
       {error && <AdminDataErrorBanner message={error} />}
       {rows.length === 0 ? (

@@ -294,6 +294,7 @@ async function loadLive(): Promise<ScheduleWorkbenchRows> {
     id: row.id,
     index,
     label: slotLabelFor(row, index),
+    startsAt: row.starts_at,
   }))
 
   return {
