@@ -33,13 +33,20 @@ export function MatchDayPlanCard({
   const [pending, startTransition] = useTransition()
   const [choosing, setChoosing] = useState<PlanKey | null>(null)
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null)
+  // The plan just chosen here. The server copy can lag a moment behind the
+  // switch, and a card still marking the old plan as in use reads as a failure.
+  const [switchedTo, setSwitchedTo] = useState<PlanKey | null>(null)
+  const current = switchedTo ?? active
 
   function confirm(plan: PlanKey) {
     startTransition(async () => {
       const outcome = await switchMatchDayPlanAction(plan)
       setResult(outcome)
       setChoosing(null)
-      if (outcome.ok) router.refresh()
+      if (outcome.ok) {
+        setSwitchedTo(plan)
+        router.refresh()
+      }
     })
   }
 
@@ -57,7 +64,7 @@ export function MatchDayPlanCard({
         </p>
       </div>
 
-      {active === null && (
+      {current === null && (
         <p className="mt-2 rounded-[var(--radius-sm)] bg-[var(--color-warn-bg)] px-3 py-2 text-sm text-[var(--color-warn)]">
           The round times match neither plan, so someone has edited them by hand. Choosing a plan below
           replaces those times.
@@ -68,7 +75,7 @@ export function MatchDayPlanCard({
         {PLAN_KEYS.map((key) => {
           const plan = MATCH_DAY_PLANS[key]
           const times = planRoundTimes(key, day, rounds)
-          const isActive = active === key
+          const isActive = current === key
           return (
             <div
               key={key}
