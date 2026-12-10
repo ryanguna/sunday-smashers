@@ -17,19 +17,21 @@ import {
   pairsInSchedule,
   type SlotGroup,
 } from '@/lib/results-view'
-import { MyDayView, ScheduleGridView } from './ScheduleViews'
+import { MyDayView, PairsView, ScheduleGridView } from './ScheduleViews'
+import styles from './schedule-print.module.css'
 
 interface ScheduleBrowserProps {
   matches: PublicMatch[]
   divisions: PublicDivisionInfo[]
 }
 
-type View = 'grid' | 'time' | 'court' | 'mine'
+type View = 'grid' | 'time' | 'court' | 'pairs' | 'mine'
 
 const VIEW_OPTIONS = [
   { value: 'grid', label: 'Timetable' },
   { value: 'time', label: 'By time' },
   { value: 'court', label: 'By court' },
+  { value: 'pairs', label: 'By pair' },
   { value: 'mine', label: 'My day' },
 ] as const
 
@@ -97,6 +99,7 @@ export function ScheduleBrowser({ matches, divisions }: ScheduleBrowserProps) {
   const [chosenView, setChosenView] = useState<View | null>(null)
   const [query, setQuery] = useState('')
   const [showOfficials, setShowOfficials] = useState(false)
+  const [showDuties, setShowDuties] = useState(true)
 
   const isWide = useSyncExternalStore(subscribeWide, readWide, readWideOnServer)
   const storedPair = useSyncExternalStore(subscribePair, readPair, readPairOnServer)
@@ -117,6 +120,16 @@ export function ScheduleBrowser({ matches, divisions }: ScheduleBrowserProps) {
   const myItems = useMemo(() => (myPair ? pairItinerary(matches, myPair.id) : []), [matches, myPair])
 
   const searching = query.trim().length > 0
+
+  // By pair: every pair in the chosen division, narrowed by the search box to
+  // pairs whose own name or players match.
+  const pairCards = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    return pairs
+      .filter((p) => division === 'all' || p.division === division)
+      .filter((p) => !needle || p.name.toLowerCase().includes(needle) || p.players.toLowerCase().includes(needle))
+      .map((pair) => ({ pair, items: pairItinerary(matches, pair.id) }))
+  }, [pairs, division, query, matches])
   const inDivision = useMemo(
     () => filterMatchesByDivision(matches, division === 'all' ? null : division),
     [matches, division],
@@ -209,6 +222,8 @@ export function ScheduleBrowser({ matches, divisions }: ScheduleBrowserProps) {
   let status: string
   if (view === 'mine') {
     status = myPair ? 'Your choice is remembered on this device.' : 'Pick a pair to see its day.'
+  } else if (view === 'pairs') {
+    status = `Showing ${pairCards.length === 1 ? '1 pair' : `${pairCards.length} pairs`}`
   } else if (searching) {
     status = `${matchCount(hits.length)} for “${query.trim()}”`
   } else if (view !== 'time' && view !== 'court' && myPair) {
@@ -219,7 +234,10 @@ export function ScheduleBrowser({ matches, divisions }: ScheduleBrowserProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-3 rounded-[var(--radius-sm)] border border-[var(--color-brand-lilac)] bg-white p-3">
+      <div
+        data-print-hide
+        className="flex flex-col gap-3 rounded-[var(--radius-sm)] border border-[var(--color-brand-lilac)] bg-white p-3"
+      >
         <SegmentedControl label="View" options={VIEW_OPTIONS} value={view} onChange={setChosenView} />
         {view === 'mine' ? (
           pairSelect
@@ -237,6 +255,17 @@ export function ScheduleBrowser({ matches, divisions }: ScheduleBrowserProps) {
                   className={fieldClass}
                 />
               </label>
+              {view === 'pairs' && (
+                <label className="flex items-center gap-2 pb-2 text-sm font-semibold text-[var(--color-ink-soft)]">
+                  <input
+                    type="checkbox"
+                    checked={showDuties}
+                    onChange={(e) => setShowDuties(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--color-ink)]"
+                  />
+                  Include officiating
+                </label>
+              )}
               {(view === 'time' || view === 'court') && (
                 <label className="flex items-center gap-2 pb-2 text-sm font-semibold text-[var(--color-ink-soft)]">
                   <input
@@ -251,10 +280,27 @@ export function ScheduleBrowser({ matches, divisions }: ScheduleBrowserProps) {
             </div>
           </>
         )}
-        <p role="status" className="text-xs text-[var(--color-ink-muted)]">
-          {status}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p role="status" className="text-xs text-[var(--color-ink-muted)]">
+            {status}
+          </p>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="rounded-[var(--radius-sm)] border border-[var(--color-ink)] bg-[var(--color-ink)] px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-ink)]"
+          >
+            Print this view
+          </button>
+        </div>
       </div>
+
+      <p className={styles.printOnly}>
+        <span className="text-lg font-extrabold">Match schedule</span>
+        {division !== 'all' && divisionNames[division] ? ` \u00b7 ${divisionNames[division]}` : ''}
+        {view === 'pairs' ? ' \u00b7 by pair' : view === 'court' ? ' \u00b7 by court' : view === 'mine' && myPair ? ` \u00b7 ${myPair.name}` : ''}
+      </p>
+
+      <div className={styles.printArea}>
 
       {matches.length === 0 ? (
         <EmptyNotice
@@ -263,6 +309,18 @@ export function ScheduleBrowser({ matches, divisions }: ScheduleBrowserProps) {
         />
       ) : view === 'mine' ? (
         <MyDayView pair={myPair} items={myItems} />
+      ) : view === 'pairs' ? (
+        pairCards.length === 0 ? (
+          <EmptyNotice title="No pairs found" description="Check the spelling, or clear the search and division filter." />
+        ) : (
+          <PairsView
+            pairs={pairCards}
+            divisionNames={divisionNames}
+            showDuties={showDuties}
+            gridClassName={styles.pairGrid}
+            cardClassName={styles.pairCard}
+          />
+        )
       ) : (view === 'time' || view === 'court') && hits.length === 0 ? (
         <EmptyNotice title="No matches found" description="Check the spelling, or clear the search and division filter." />
       ) : view === null ? (
@@ -288,6 +346,7 @@ export function ScheduleBrowser({ matches, divisions }: ScheduleBrowserProps) {
           ))}
         </div>
       )}
+      </div>
     </div>
   )
 }

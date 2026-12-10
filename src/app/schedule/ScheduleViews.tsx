@@ -229,3 +229,98 @@ export function MyDayView({ pair, items }: MyDayViewProps) {
     </section>
   )
 }
+
+export interface PairsViewProps {
+  pairs: readonly { pair: SchedulePair; items: readonly ItineraryItem[] }[]
+  divisionNames: Record<string, string>
+  /** Include the matches each pair officiates, not just the ones they play. */
+  showDuties: boolean
+  gridClassName: string
+  cardClassName: string
+}
+
+/**
+ * Every pair's day, one card each: the list to print and pin up, so a player
+ * finds their own name and reads down.
+ */
+export function PairsView({ pairs, divisionNames, showDuties, gridClassName, cardClassName }: PairsViewProps) {
+  return (
+    <div className={gridClassName}>
+      {pairs.map(({ pair, items }) => {
+        const rows = showDuties ? items : items.filter((item) => item.kind === 'play')
+        const plays = items.filter((item) => item.kind === 'play').length
+        const duties = items.length - plays
+        return (
+          <section
+            key={pair.id}
+            aria-label={`${pair.name} schedule`}
+            className={cn(
+              'overflow-hidden rounded-[var(--radius-sm)] border border-[var(--color-brand-lilac)] bg-white',
+              cardClassName,
+            )}
+          >
+            <div className="border-b border-[var(--color-brand-lilac)] bg-[var(--color-brand-lilac-light)] px-3 py-1.5">
+              <h2 className="text-base font-bold leading-tight text-[var(--color-plum)]">{pair.name}</h2>
+              <p className="text-[11px] leading-tight text-[var(--color-ink-soft)]">
+                {[divisionNames[pair.division], pair.players].filter(Boolean).join(' \u00b7 ')}
+              </p>
+              <p className="text-[11px] leading-tight text-[var(--color-ink-soft)]">
+                {plays} to play{showDuties ? `, ${duties} to officiate` : ''}
+              </p>
+            </div>
+            <table className="w-full border-collapse text-sm">
+              <thead className="sr-only">
+                <tr>
+                  <th scope="col">Time</th>
+                  <th scope="col">Court</th>
+                  <th scope="col">What</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((item) => {
+                  const { match } = item
+                  const play = item.kind === 'play'
+                  return (
+                    <tr
+                      key={match.id}
+                      className={cn(
+                        'border-b border-[var(--color-line)] last:border-b-0',
+                        !play && 'bg-[var(--color-brand-gold-light)]/40',
+                      )}
+                    >
+                      <td className="w-[4.6rem] whitespace-nowrap px-3 py-1 font-bold tabular-nums text-[var(--color-plum)]">
+                        {formatSlotTime(match.slotStartsAt) ?? match.slotLabel ?? 'TBC'}
+                      </td>
+                      <td className="w-[4.4rem] whitespace-nowrap px-1 py-1 text-[var(--color-ink-soft)]">
+                        {match.court ?? 'Court TBC'}
+                      </td>
+                      <td className="px-2 py-1">
+                        {play ? (
+                          <span className="font-semibold text-[var(--color-ink)]">
+                            v {item.opponent}
+                            {showsScore(match.status) && (
+                              <span className="ml-2 font-normal tabular-nums text-[var(--color-ink-soft)]">
+                                {match.teamA?.id === pair.id
+                                  ? `${match.scoreA}\u2013${match.scoreB}`
+                                  : `${match.scoreB}\u2013${match.scoreA}`}
+                              </span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="text-[var(--color-ink-soft)]">
+                            <span className="font-bold">Officiate:</span>{' '}
+                            {teamDisplayName(match.teamA, match.sourceA)} v {teamDisplayName(match.teamB, match.sourceB)}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </section>
+        )
+      })}
+    </div>
+  )
+}

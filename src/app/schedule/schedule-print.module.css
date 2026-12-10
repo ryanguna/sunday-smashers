@@ -1,0 +1,86 @@
+/*
+ * Printing the schedule.
+ *
+ * On paper only the chosen view is wanted: no site header, no filters, no
+ * snowfall. The page prints whichever view is on screen, so a pair list goes
+ * on the wall and a timetable goes on the desk from the same page.
+ */
+
+.pairGrid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 768px) {
+  .pairGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.pairCard {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.printOnly {
+  display: none;
+}
+
+@media print {
+  :global(body) {
+    background: #fff !important;
+  }
+
+  /* The site's own header and footer are direct children of body. */
+  :global(body > header),
+  :global(body > footer),
+  :global([data-print-hide]) {
+    display: none !important;
+  }
+
+  :global(body > div) {
+    flex: none !important;
+  }
+
+  :global(main) {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+
+  .printOnly {
+    display: block;
+  }
+
+  .pairGrid {
+    grid-template-columns: 1fr 1fr;
+    gap: 5mm;
+  }
+
+  /* Folded-away finished rounds still belong on a printed schedule. */
+  .printArea :global(details) > :global(*) {
+    display: block !important;
+  }
+
+  .printArea :global(details) > :global(summary) {
+    display: none !important;
+  }
+
+  .printArea :global(section),
+  .printArea :global(tr) {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .printArea {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    font-size: 9.5pt;
+  }
+
+  /* The timetable scrolls sideways on screen; on paper it must simply fit. */
+  .printArea :global(.overflow-x-auto) {
+    overflow: visible !important;
+  }
+}
