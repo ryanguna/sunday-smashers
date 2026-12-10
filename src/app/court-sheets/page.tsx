@@ -18,6 +18,7 @@ import { formatTournamentDateLabel } from '@/lib/tournament'
 import { loadPublicTournamentConfig } from '@/lib/tournament-config'
 import { cn } from '@/lib/cn'
 import { pairNameByPlayer, summariseOfficials } from '@/lib/court-sheets'
+import { detectPlan, MATCH_DAY_PLANS, parsePlanKey, PLAN_KEYS, planStartByMatch, type PlanKey } from '@/lib/match-day-plan'
 
 import styles from './court-sheets.module.css'
 
@@ -59,18 +60,29 @@ function rulesLabel(match: PublicMatch): string {
   return `First to ${match.pointsToWin}${match.deuce ? '' : ', no deuce'}`
 }
 
-function when(match: PublicMatch): string {
-  return formatSlotTime(match.slotStartsAt) ?? match.slotLabel ?? 'TBC'
+/**
+ * How the paperwork is timed: the plan's label for the corner of every page,
+ * and each match's start under it. Empty `starts` means "as the live
+ * schedule has it".
+ */
+interface Timing {
+  label: string | null
+  starts: ReadonlyMap<string, string>
+}
+
+function when(match: PublicMatch, timing: Timing): string {
+  return formatSlotTime(timing.starts.get(match.id) ?? match.slotStartsAt) ?? match.slotLabel ?? 'TBC'
 }
 
 function round(match: PublicMatch): string {
   return match.stage === 'elims' ? (match.slotLabel ?? STAGE_NAME.elims) : STAGE_NAME[match.stage]
 }
 
-function hrefFor(court: string | null, show: Show): string {
+function hrefFor(court: string | null, show: Show, plan: PlanKey | null): string {
   const params = new URLSearchParams()
   if (court) params.set('court', court)
   if (show !== 'all') params.set('show', show)
+  if (plan) params.set('plan', plan)
   const query = params.toString()
   return query ? `/court-sheets?${query}` : '/court-sheets'
 }
@@ -120,12 +132,14 @@ function OfficialsCell({ match, pairs }: { match: PublicMatch; pairs: ReadonlyMa
 function CourtSheet({
   group,
   copy,
+  timing,
   pairs,
   divisionNames,
   dateLabel,
 }: {
   group: CourtGroup
   copy: 'wall' | 'desk'
+  timing: Timing
   pairs: ReadonlyMap<string, string>
   divisionNames: Record<string, string>
   dateLabel: string
@@ -145,6 +159,7 @@ function CourtSheet({
           <p className={styles.small}>
             Sunday Smashers Christmas Mini Tournament &middot; {dateLabel} &middot; {group.matches.length} matches
           </p>
+          {timing.label && <p className={styles.planTag}>{timing.label}</p>}
         </div>
         <p className={cn(styles.small, 'text-right')}>
           {desk ? (
@@ -185,7 +200,7 @@ function CourtSheet({
             <tr key={match.id}>
               <td className="text-center font-bold">{i + 1}</td>
               <td>
-                <span className="font-bold">{when(match)}</span>
+                <span className="font-bold">{when(match, timing)}</span>
                 <br />
                 <span className={styles.small}>{divisionNames[match.division] ?? ''}</span>
               </td>
@@ -233,12 +248,14 @@ function ResultSlip({
   match,
   number,
   total,
+  timing,
   pairs,
   divisionNames,
 }: {
   match: PublicMatch
   number: number
   total: number
+  timing: Timing
   pairs: ReadonlyMap<string, string>
   divisionNames: Record<string, string>
 }) {
@@ -247,9 +264,10 @@ function ResultSlip({
     <div className={styles.slip}>
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-base font-extrabold">
-          {match.court ?? 'Court TBC'} &middot; {when(match)}
+          {match.court ?? 'Court TBC'} &middot; {when(match, timing)}
         </p>
         <p className={styles.small}>
+          {timing.label && <span className="font-bold">{timing.label} &middot; </span>}
           Match {number} of {total}
         </p>
       </div>
@@ -307,10 +325,12 @@ function ResultSlip({
 /** Slips for one court, eight to a page (two columns of four). */
 function CourtSlips({
   group,
+  timing,
   pairs,
   divisionNames,
 }: {
   group: CourtGroup
+  timing: Timing
   pairs: ReadonlyMap<string, string>
   divisionNames: Record<string, string>
 }) {
@@ -327,6 +347,7 @@ function CourtSlips({
                 match={match}
                 number={p * 8 + i + 1}
                 total={group.matches.length}
+                timing={timing}
                 pairs={pairs}
                 divisionNames={divisionNames}
               />
@@ -341,11 +362,12 @@ function CourtSlips({
 export default async function CourtSheetsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ court?: string; show?: string }>
+  searchParams: Promise<{ court?: string; show?: string; plan?: string }>
 }) {
   await requireAdminOrDemo('/court-sheets')
   const params = await searchParams
   const show = parseShow(params.show)
+  const plan = parsePlanKey(params.plan)
 
   const [matches, divisions, { dates }] = await Promise.all([
     getSchedule(),
@@ -355,6 +377,15 @@ export default async function CourtSheetsPage({
   const divisionNames = Object.fromEntries(divisions.map((d) => [d.slug, d.name]))
   const allGroups = groupMatchesByCourt(matches.filter((m) => m.court))
   const pairs = pairNameByPlayer(matches)
+
+  // Which plan the live schedule is on, read from the round-robin start times.
+  const liveStarts = [
+    ...new Set(matches.filter((m) => m.stage === 'elims' && m.slotStartsAt).map((m) => m.slotStartsAt as string)),
+  ].sort((a, b) => new Date(a).getTime() - new Date(b).getTime())
+  const livePlan = detectPlan(liveStarts)
+  const timing: Timing = plan
+    ? { label: MATCH_DAY_PLANS[plan].label, starts: planStartByMatch(plan, matches) }
+    : { label: livePlan ? MATCH_DAY_PLANS[livePlan].label : null, starts: new Map() }
   const selected = params.court && allGroups.some((g) => g.court === params.court) ? params.court : null
   const groups = selected ? allGroups.filter((g) => g.court === selected) : allGroups
   const dateLabel = formatTournamentDateLabel(dates.tournamentDate)
@@ -394,13 +425,13 @@ export default async function CourtSheetsPage({
           </div>
         </div>
         <nav aria-label="Courts" className="flex flex-wrap gap-1.5">
-          <Link href={hrefFor(null, show)} className={pill(selected === null)} aria-current={selected === null ? 'page' : undefined}>
+          <Link href={hrefFor(null, show, plan)} className={pill(selected === null)} aria-current={selected === null ? 'page' : undefined}>
             All courts
           </Link>
           {allGroups.map((g) => (
             <Link
               key={g.court}
-              href={hrefFor(g.court, show)}
+              href={hrefFor(g.court, show, plan)}
               className={pill(selected === g.court)}
               aria-current={selected === g.court ? 'page' : undefined}
             >
@@ -412,7 +443,7 @@ export default async function CourtSheetsPage({
           {SHOW_OPTIONS.map((option) => (
             <Link
               key={option.value}
-              href={hrefFor(selected, option.value)}
+              href={hrefFor(selected, option.value, plan)}
               className={pill(show === option.value)}
               aria-current={show === option.value ? 'page' : undefined}
             >
@@ -420,6 +451,33 @@ export default async function CourtSheetsPage({
             </Link>
           ))}
         </nav>
+        {liveStarts.length > 0 && (
+          <nav aria-label="Which plan's times" className="flex flex-wrap items-center gap-1.5">
+            <Link href={hrefFor(selected, show, null)} className={pill(plan === null)} aria-current={plan === null ? 'page' : undefined}>
+              Live times{livePlan ? ` (${MATCH_DAY_PLANS[livePlan].label})` : ''}
+            </Link>
+            {PLAN_KEYS.map((key) => (
+              <Link
+                key={key}
+                href={hrefFor(selected, show, key)}
+                className={pill(plan === key)}
+                aria-current={plan === key ? 'page' : undefined}
+              >
+                {MATCH_DAY_PLANS[key].label} times
+              </Link>
+            ))}
+            <span className="text-sm text-[var(--color-ink-soft)]">
+              Print both plans ahead of the day. Each page is marked with its plan.
+            </span>
+          </nav>
+        )}
+        {plan && plan !== livePlan && (
+          <p className="rounded-[var(--radius-sm)] border border-[var(--color-brand-lilac)] bg-[var(--color-frost-100)] px-3 py-2 text-sm text-[var(--color-plum)]">
+            Showing {MATCH_DAY_PLANS[plan].label} times for printing. The live schedule is
+            {livePlan ? ` on ${MATCH_DAY_PLANS[livePlan].label}` : ' on times that match neither plan'} and has not
+            been changed.
+          </p>
+        )}
         {unassigned > 0 && (
           <p className="rounded-[var(--radius-sm)] border border-[var(--color-warn)] bg-[var(--color-warn-bg)] px-3 py-2 text-sm text-[var(--color-plum)]">
             {unassigned === 1 ? '1 match has' : `${unassigned} matches have`} no umpire on the roster. Those print with
@@ -437,13 +495,13 @@ export default async function CourtSheetsPage({
           {groups.map((group) => (
             <Fragment key={group.court}>
               {(show === 'all' || show === 'wall') && (
-                <CourtSheet group={group} copy="wall" pairs={pairs} divisionNames={divisionNames} dateLabel={dateLabel} />
+                <CourtSheet group={group} copy="wall" timing={timing} pairs={pairs} divisionNames={divisionNames} dateLabel={dateLabel} />
               )}
               {(show === 'all' || show === 'desk') && (
-                <CourtSheet group={group} copy="desk" pairs={pairs} divisionNames={divisionNames} dateLabel={dateLabel} />
+                <CourtSheet group={group} copy="desk" timing={timing} pairs={pairs} divisionNames={divisionNames} dateLabel={dateLabel} />
               )}
               {(show === 'all' || show === 'slips') && (
-                <CourtSlips group={group} pairs={pairs} divisionNames={divisionNames} />
+                <CourtSlips group={group} timing={timing} pairs={pairs} divisionNames={divisionNames} />
               )}
             </Fragment>
           ))}

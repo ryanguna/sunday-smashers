@@ -656,6 +656,11 @@ export type Database = {
         Args: { _team_id: string }
         Returns: boolean
       }
+      /** Moves time slots to new start and end times atomically (migration 0021). Returns rows moved. */
+      retime_time_slots: {
+        Args: { p_slots: Json }
+        Returns: number
+      }
       /** Atomic delete-then-insert of a stage's fixtures (migration 0004). Returns rows inserted. */
       publish_draw: {
         Args: {

@@ -47,6 +47,17 @@
   color: #3b3558;
 }
 
+.planTag {
+  display: inline-block;
+  margin-top: 4px;
+  border: 1.5px solid #1b1230;
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 .scoreBox {
   height: 30px;
 }

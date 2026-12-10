@@ -10,7 +10,9 @@ import {
 import { Button } from '@/components/ui'
 import { ShuttlecockIcon } from '@/components/icons'
 import { ScheduleBuilder } from '@/components/schedule/ScheduleBuilder'
+import { MatchDayPlanCard } from '@/components/schedule/MatchDayPlanCard'
 import { getScheduleWorkbenchData } from './data'
+import { loadMatchDayPlanState } from './plan-data'
 
 /**
  * Signed-in only: never prerender. Without this the auth check runs at build
@@ -36,8 +38,10 @@ export const metadata: Metadata = {
 export default async function AdminSchedulePage() {
   await requireAdmin('/admin/schedule')
 
-  const { matches, courts, slots, teams, savedPlacements, isDemo, error } =
-    await getScheduleWorkbenchData()
+  const [{ matches, courts, slots, teams, savedPlacements, isDemo, error }, plan] = await Promise.all([
+    getScheduleWorkbenchData(),
+    loadMatchDayPlanState(),
+  ])
 
   return (
     <>
@@ -54,6 +58,14 @@ export default async function AdminSchedulePage() {
       />
       {isDemo && <AdminDemoBanner />}
       {error && <AdminDataErrorBanner message={error} />}
+      {plan && (
+        <MatchDayPlanCard
+          active={plan.active}
+          rounds={plan.rounds.length}
+          day={plan.rounds[0].startsAt}
+          resultsRecorded={plan.resultsRecorded}
+        />
+      )}
       {matches.length === 0 ? (
         <AdminEmptyState
           title="No fixtures to lay out yet"
