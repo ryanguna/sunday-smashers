@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { computeStandings, DEFAULT_ELIMS_RULES, DEFAULT_FINALS_RULES } from '@/lib/draw'
-import type { PublicDivisionStandings, PublicMatch, PublicTeam } from '@/lib/public-data'
+import { planRoundTimes } from '@/lib/match-day-plan'
+import type { PublicBracket, PublicDivisionStandings, PublicMatch, PublicTeam } from '@/lib/public-data'
 import { buildTvBoard } from './board'
 
 const DIVISION = 'mens'
@@ -194,6 +195,58 @@ describe('buildTvBoard', () => {
     expect(board([...played, semiDone, third, final]).roundLabel).toBe('Battle for 3rd')
     const thirdDone = { ...third, status: 'completed' as const, scoreA: 21, scoreB: 19, winnerTeamId: 'b' }
     expect(board([...played, semiDone, thirdDone, final]).roundLabel).toBe('Championship')
+  })
+
+  describe('court panel message', () => {
+    const played = () => [match('a', 'b', 0, 'Court 1', [21, 3]), match('c', 'd', 1, 'Court 1', [21, 12])]
+
+    it('has none while a court still has a match', () => {
+      expect(board([match('a', 'b', 0, 'Court 1', [21, 3]), match('c', 'd', 1, 'Court 1')]).courtsNote).toBeNull()
+    })
+
+    it('says the semi-finals are next while the brackets are being published', () => {
+      expect(board(played()).courtsNote).toEqual({
+        title: 'Round robin complete',
+        detail: 'The semi-finals are next. The top 4 pairs in each division, please stay close.',
+      })
+    })
+
+    it('gives the semi-final time when the round robin is on Plan B', () => {
+      const rounds = planRoundTimes('B', '2026-12-13T01:00:00Z', 2)
+      const onPlanB = played().map((m, i) => ({ ...m, slotStartsAt: rounds[i].startsAt }))
+      expect(board(onPlanB).courtsNote?.detail).toBe(
+        'Semi-finals start at 3:45 pm. The top 4 pairs in each division, please stay close.',
+      )
+    })
+
+    it('says courts are being allocated when the knockout is published but not placed', () => {
+      const semi = match('a', 'd', 5, 'Court 1', undefined, { stage: 'semi', bracketKey: 'M1', court: null })
+      expect(board([...played(), semi]).courtsNote?.title).toBe('The knockout draw is out')
+    })
+
+    it('has none once a knockout match is on a court', () => {
+      const semi = match('a', 'd', 5, 'Court 2', undefined, { stage: 'semi', bracketKey: 'M1' })
+      expect(board([...played(), semi]).courtsNote).toBeNull()
+    })
+  })
+
+  it('carries the final placings and thanks the hall when the day is over', () => {
+    const matches = [match('a', 'b', 0, 'Court 1', [21, 3]), match('c', 'd', 1, 'Court 1', [21, 12])]
+    const standings = standingsFor(matches)
+    const bracket: PublicBracket = {
+      division: standings[0].division,
+      fixtures: [],
+      placings: { champion: byId.a, runnerUp: byId.c, third: byId.b, fourth: byId.d },
+    }
+    const result = buildTvBoard({ matches, standings, brackets: [bracket] })
+    expect(result.phase).toBe('finished')
+    expect(result.knockout[0].placings).toEqual({ champion: 'Pair A', runnerUp: 'Pair C', third: 'Pair B', fourth: 'Pair D' })
+    expect(result.courtsNote?.title).toBe('All matches are finished')
+  })
+
+  it('has no placings while the knockout is only a projection', () => {
+    const result = board([match('a', 'b', 0, 'Court 1', [21, 3]), match('c', 'd', 1, 'Court 1', [21, 12]), match('a', 'e', 2, 'Court 1')])
+    expect(result.knockout[0].placings).toEqual({ champion: null, runnerUp: null, third: null, fourth: null })
   })
 
   it('leaves the stage label off round robin matches', () => {

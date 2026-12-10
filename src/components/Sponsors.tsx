@@ -9,6 +9,8 @@ import { cn } from '@/lib/cn'
  * - `feature`: the home page block, large tiles.
  * - `footer`: a compact row on every page.
  * - `tv`: tiles that fill the rotating panel on the hall screen.
+ * - `strip`: one row of logos for the foot of the hall screen. Sized in `em`,
+ *   so it follows the screen's own text size.
  * - `print`: one thin line for paperwork. Plain `<img>` loaded eagerly,
  *   because a lazy image below the fold is missing from the printout.
  */
@@ -17,7 +19,7 @@ export function Sponsors({
   className,
   logoHeightMm = 9,
 }: {
-  variant: 'feature' | 'footer' | 'tv' | 'print'
+  variant: 'feature' | 'footer' | 'tv' | 'strip' | 'print'
   className?: string
   /** Print only. Paper is sized in millimetres, not pixels. */
   logoHeightMm?: number
@@ -39,6 +41,30 @@ export function Sponsors({
             style={{ height: `${logoHeightMm}mm`, width: 'auto' }}
           />
         ))}
+      </div>
+    )
+  }
+
+  if (variant === 'strip') {
+    return (
+      <div className={cn('flex items-center gap-[0.9em] rounded-[0.6em] bg-white px-[0.9em] py-[0.35em] shadow-sm ring-1 ring-black/5', className)}>
+        <span className="text-[0.85em] font-bold uppercase tracking-wider" style={{ color: '#1b1230' }}>
+          {SPONSORS_HEADING}
+        </span>
+        <ul aria-label="Sponsors" className="flex list-none items-center gap-[0.9em]">
+          {SPONSORS.map((sponsor) => (
+            <li key={sponsor.key} className="flex">
+              <Image
+                src={sponsor.logo}
+                alt={sponsor.name}
+                width={sponsor.width}
+                height={sponsor.height}
+                sizes="160px"
+                className="h-[2.8em] w-auto object-contain"
+              />
+            </li>
+          ))}
+        </ul>
       </div>
     )
   }

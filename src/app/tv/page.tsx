@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic'
 
-const SCENES: readonly SceneKey[] = ['standings', 'results', 'records', 'knockout', 'sponsors']
+const SCENES: readonly SceneKey[] = ['standings', 'results', 'records', 'knockout', 'podium', 'sponsors']
 
 /**
  * `/tv` — the tournament board for the hall TV.
