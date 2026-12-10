@@ -13,6 +13,9 @@ import {
 } from '@/lib/schedule-admin'
 import { DUTY_AUDIT_ACTION, loadScheduleContext, SCHEDULE_AUDIT_ACTION } from './data'
 import { withDemoHint } from '@/lib/demo-mode'
+import { MATCH_DAY_PLANS, planRoundTimes, type PlanKey } from '@/lib/match-day-plan'
+import { formatSlotTime } from '@/lib/results-view'
+import { loadMatchDayPlanState } from './plan-data'
 
 /**
  * Write actions behind the schedule builder and the duty roster.
@@ -230,5 +233,82 @@ export async function saveDutyRosterAction(
     ok: true,
     count: input.rows.length,
     message: `${input.rows.length} duty seats are locked in — umpires, scoresheets and lines. 🏸`,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Match day plan
+// ---------------------------------------------------------------------------
+
+/**
+ * Puts the round robin on Plan A's or Plan B's clock.
+ *
+ * Only the round-robin slots' times change. Matches keep their slot, court,
+ * officials and results, so this is safe to run mid-tournament and to undo.
+ */
+export async function switchMatchDayPlanAction(plan: PlanKey): Promise<ScheduleActionResult> {
+  if (!isSupabaseConfigured()) return DEMO_RESULT
+  if (!(await isAdmin())) {
+    return { ok: false, message: 'Only admins can switch the match day plan.' }
+  }
+
+  const state = await loadMatchDayPlanState()
+  if (!state || state.isDemo) {
+    return { ok: false, message: 'Could not read the round-robin times. Try again in a moment.' }
+  }
+  const label = MATCH_DAY_PLANS[plan].label
+  if (state.active === plan) {
+    return { ok: true, message: `The schedule is already on ${label}.` }
+  }
+
+  const times = planRoundTimes(plan, state.rounds[0].startsAt, state.rounds.length)
+  const lastEnd = new Date(times[times.length - 1].endsAt).getTime()
+  const firstStart = new Date(times[0].startsAt).getTime()
+  const overlapping = state.otherSlots.filter((slot) => {
+    const start = new Date(slot.startsAt).getTime()
+    return start >= firstStart && start < lastEnd
+  })
+  if (overlapping.length > 0) {
+    return {
+      ok: false,
+      message: `${label} runs until ${formatSlotTime(times[times.length - 1].endsAt)}, but ${overlapping.length === 1 ? 'a later time slot starts' : `${overlapping.length} later time slots start`} before then. Move ${overlapping.length === 1 ? 'it' : 'them'} in Settings first.`,
+    }
+  }
+
+  try {
+    const supabase = await createClient()
+    const { error } = await supabase.rpc('retime_time_slots', {
+      p_slots: state.rounds.map((slot, index) => ({
+        id: slot.id,
+        starts_at: times[index].startsAt,
+        ends_at: times[index].endsAt,
+      })) as unknown as Json,
+    })
+    if (error) {
+      return {
+        ok: false,
+        message: `Could not switch to ${label}. Nothing was changed. (${error.message})`,
+      }
+    }
+
+    await writeAudit('schedule.plan_switched', state.rounds[0].id, {
+      plan,
+      previous: state.active,
+      rounds: state.rounds.length,
+      first_start: times[0].startsAt,
+      last_end: times[times.length - 1].endsAt,
+    })
+
+    revalidateSchedule()
+    revalidatePath('/court-sheets')
+    return {
+      ok: true,
+      message: `Now on ${label}: first game ${formatSlotTime(times[0].startsAt)}, last round ends ${formatSlotTime(times[times.length - 1].endsAt)}.`,
+    }
+  } catch (error) {
+    return {
+      ok: false,
+      message: `Could not switch to ${label}. Nothing was changed. (${(error as Error).message})`,
+    }
   }
 }
