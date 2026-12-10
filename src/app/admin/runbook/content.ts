@@ -437,7 +437,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "b": "Place 8 knockout matches"
           },
-          ". Check the grid: semi-finals at 3:45 pm on Courts 1 to 4, Battle for 3rd at 4:00 pm on Courts 1 and 2, Women’s Championship at 4:30 pm and Men’s Championship at 5:00 pm on Court 1. Then press ",
+          ". Check the grid: semi-finals on Courts 1 to 4, then everything on Court 1: Women’s Battle for 3rd, Men’s Battle for 3rd, Women’s Championship, Men’s Championship. On Plan A the semi-finals start at 3:15 pm and the last final ends at 5:00 pm. On Plan B they start at 3:45 pm and end at 5:30 pm. The Championship alone has deuce: at 20-all a pair needs a two-point lead, and at 23-all the next point wins. Then press ",
           {
             "b": "Publish"
           },

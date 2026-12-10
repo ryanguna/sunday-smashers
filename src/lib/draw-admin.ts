@@ -30,6 +30,7 @@ import {
   type TiebreakReason,
 } from './draw'
 import { mulberry32 } from './schedule'
+import { knockoutStageRules } from './draw'
 
 // ---------------------------------------------------------------------------
 // Entries
@@ -565,7 +566,7 @@ export function knockoutToMatchInserts(
     bracket_key: fixture.key,
     team_a_id: fixture.teamA,
     team_b_id: fixture.teamB,
-    ...rulesColumns(rules),
+    ...rulesColumns(knockoutStageRules(fixture.stage, rules)),
     next_match_id: null,
     status: 'scheduled' as const,
   }))

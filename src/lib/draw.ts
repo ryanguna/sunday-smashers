@@ -612,3 +612,27 @@ function assertUniqueTeams(teams: readonly TeamId[]): void {
     seen.add(team)
   }
 }
+
+// ---------------------------------------------------------------------------
+// Knockout scoring
+// ---------------------------------------------------------------------------
+
+/**
+ * The Championship is the one match played with deuce: at 20-all a pair needs
+ * a two-point lead, and at 23-all the next point wins. That is the
+ * committee's "max 47 points" final. Semi-finals and the Battle for 3rd keep
+ * the division's knockout rules unchanged.
+ */
+export const CHAMPIONSHIP_EXTRA_POINTS = 3
+
+/** The rules one knockout match is played under. */
+export function knockoutStageRules(stage: MatchStage, finals: StageRules): StageRules {
+  if (stage !== 'final' || finals.deuce) return finals
+  return { pointsToWin: finals.pointsToWin, deuce: true, cap: finals.pointsToWin + CHAMPIONSHIP_EXTRA_POINTS }
+}
+
+/** How a match's scoring reads on paper and on a card. */
+export function rulesText(rules: { pointsToWin: number; deuce: boolean; cap?: number | null }): string {
+  if (!rules.deuce) return `First to ${rules.pointsToWin}, no deuce`
+  return rules.cap ? `First to ${rules.pointsToWin}, deuce at ${rules.pointsToWin - 1}-all, capped at ${rules.cap}` : `First to ${rules.pointsToWin}, with deuce`
+}

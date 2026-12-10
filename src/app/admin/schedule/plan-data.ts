@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/server'
 
 export interface RoundSlot {
   id: string
+  label?: string | null
   startsAt: string
   endsAt: string
 }
@@ -46,7 +47,7 @@ export async function loadMatchDayPlanState(): Promise<MatchDayPlanState | null>
   try {
     const supabase = await createClient()
     const [slotResult, matchResult] = await Promise.all([
-      supabase.from('time_slots').select('id, starts_at, ends_at').order('starts_at'),
+      supabase.from('time_slots').select('id, label, starts_at, ends_at').order('starts_at'),
       supabase.from('matches').select('time_slot_id, status').eq('stage', 'elims').not('time_slot_id', 'is', null),
     ])
     if (slotResult.error || matchResult.error) return null
@@ -54,6 +55,7 @@ export async function loadMatchDayPlanState(): Promise<MatchDayPlanState | null>
     const used = new Set((matchResult.data ?? []).map((row) => row.time_slot_id))
     const all: RoundSlot[] = (slotResult.data ?? []).map((row) => ({
       id: row.id,
+      label: row.label,
       startsAt: row.starts_at,
       endsAt: row.ends_at,
     }))

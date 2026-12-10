@@ -301,11 +301,14 @@ function isWomens(name: string): boolean {
 function knockoutSlotFor(match: SchedulableMatch, slots: readonly ScheduleSlot[]): ScheduleSlot | null {
   const named = (test: RegExp) => slots.filter((slot) => test.test(slot.label))
   if (match.stage === 'semi') return named(/semi/i)[0] ?? null
-  if (match.stage === 'third_place') return named(/3rd|third/i)[0] ?? null
+  // A slot named for a division takes only that division's match.
+  const ownOrShared = (candidates: ScheduleSlot[]) =>
+    candidates.find((slot) => /men/i.test(slot.label) && isWomens(slot.label) === isWomens(match.divisionName)) ??
+    candidates.find((slot) => !/men/i.test(slot.label)) ??
+    null
+  if (match.stage === 'third_place') return ownOrShared(named(/3rd|third/i))
   if (match.stage === 'final') {
-    const finals = named(/championship|final/i).filter((slot) => !/semi/i.test(slot.label))
-    const own = finals.find((slot) => isWomens(slot.label) === isWomens(match.divisionName) && /men/i.test(slot.label))
-    return own ?? finals[0] ?? null
+    return ownOrShared(named(/championship|final/i).filter((slot) => !/semi/i.test(slot.label)))
   }
   return null
 }

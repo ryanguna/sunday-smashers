@@ -13,7 +13,7 @@ import {
 } from '@/lib/schedule-admin'
 import { DUTY_AUDIT_ACTION, loadScheduleContext, SCHEDULE_AUDIT_ACTION } from './data'
 import { withDemoHint } from '@/lib/demo-mode'
-import { MATCH_DAY_PLANS, planRoundTimes, type PlanKey } from '@/lib/match-day-plan'
+import { knockoutSlotKey, MATCH_DAY_PLANS, planKnockoutTimes, planRoundTimes, type PlanKey } from '@/lib/match-day-plan'
 import { formatSlotTime } from '@/lib/results-view'
 import { loadMatchDayPlanState } from './plan-data'
 import { PRACTICE_RESET_WORD, practiceResetAllowed } from '@/lib/practice-reset'
@@ -244,8 +244,10 @@ export async function saveDutyRosterAction(
 /**
  * Puts the round robin on Plan A's or Plan B's clock.
  *
- * Only the round-robin slots' times change. Matches keep their slot, court,
- * officials and results, so this is safe to run mid-tournament and to undo.
+ * Only slot times change: the round-robin rounds, and the knockout slots
+ * (found by name), which start later on Plan B. Matches keep their slot,
+ * court, officials and results, so this is safe to run mid-tournament and to
+ * undo.
  */
 export async function switchMatchDayPlanAction(plan: PlanKey): Promise<ScheduleActionResult> {
   if (!isSupabaseConfigured()) return DEMO_RESULT
@@ -258,14 +260,22 @@ export async function switchMatchDayPlanAction(plan: PlanKey): Promise<ScheduleA
     return { ok: false, message: 'Could not read the round-robin times. Try again in a moment.' }
   }
   const label = MATCH_DAY_PLANS[plan].label
-  if (state.active === plan) {
+  const times = planRoundTimes(plan, state.rounds[0].startsAt, state.rounds.length)
+  const knockoutTimes = planKnockoutTimes(plan, state.rounds[0].startsAt)
+  const knockout = state.otherSlots.flatMap((slot) => {
+    const time = knockoutTimes.get(knockoutSlotKey(slot.label) ?? 'semi')
+    return knockoutSlotKey(slot.label) && time ? [{ slot, time }] : []
+  })
+  const sameInstant = (a: string, b: string) => new Date(a).getTime() === new Date(b).getTime()
+  const knockoutAligned = knockout.every(({ slot, time }) => sameInstant(slot.startsAt, time.startsAt) && sameInstant(slot.endsAt, time.endsAt))
+  if (state.active === plan && knockoutAligned) {
     return { ok: true, message: `The schedule is already on ${label}.` }
   }
-
-  const times = planRoundTimes(plan, state.rounds[0].startsAt, state.rounds.length)
+  const moving = new Set(knockout.map(({ slot }) => slot.id))
   const lastEnd = new Date(times[times.length - 1].endsAt).getTime()
   const firstStart = new Date(times[0].startsAt).getTime()
   const overlapping = state.otherSlots.filter((slot) => {
+    if (moving.has(slot.id)) return false
     const start = new Date(slot.startsAt).getTime()
     return start >= firstStart && start < lastEnd
   })
@@ -279,11 +289,14 @@ export async function switchMatchDayPlanAction(plan: PlanKey): Promise<ScheduleA
   try {
     const supabase = await createClient()
     const { error } = await supabase.rpc('retime_time_slots', {
-      p_slots: state.rounds.map((slot, index) => ({
-        id: slot.id,
-        starts_at: times[index].startsAt,
-        ends_at: times[index].endsAt,
-      })) as unknown as Json,
+      p_slots: [
+        ...state.rounds.map((slot, index) => ({
+          id: slot.id,
+          starts_at: times[index].startsAt,
+          ends_at: times[index].endsAt,
+        })),
+        ...knockout.map(({ slot, time }) => ({ id: slot.id, starts_at: time.startsAt, ends_at: time.endsAt })),
+      ] as unknown as Json,
     })
     if (error) {
       return {
@@ -296,6 +309,7 @@ export async function switchMatchDayPlanAction(plan: PlanKey): Promise<ScheduleA
       plan,
       previous: state.active,
       rounds: state.rounds.length,
+      knockout_slots: knockout.length,
       first_start: times[0].startsAt,
       last_end: times[times.length - 1].endsAt,
     })
@@ -304,7 +318,7 @@ export async function switchMatchDayPlanAction(plan: PlanKey): Promise<ScheduleA
     revalidatePath('/court-sheets')
     return {
       ok: true,
-      message: `Now on ${label}: first game ${formatSlotTime(times[0].startsAt)}, last round ends ${formatSlotTime(times[times.length - 1].endsAt)}.`,
+      message: `Now on ${label}: first game ${formatSlotTime(times[0].startsAt)}, last round ends ${formatSlotTime(times[times.length - 1].endsAt)}${knockoutTimes.get('semi') && knockout.length > 0 ? `, semi-finals ${formatSlotTime(knockoutTimes.get('semi')!.startsAt)}` : ''}.`,
     }
   } catch (error) {
     return {
