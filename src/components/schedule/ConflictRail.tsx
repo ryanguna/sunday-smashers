@@ -2,7 +2,7 @@
 
 import { cn } from '@/lib/cn'
 import { BaubleIcon, HollyIcon, SparkleIcon } from '@/components/icons'
-import type { AdminConflict, ConflictTone } from '@/lib/schedule-admin'
+import { humaniseConflictText, type AdminConflict, type ConflictTone } from '@/lib/schedule-admin'
 
 /**
  * The always-visible conflict rail. Hard conflicts (a pair in two places, a
@@ -21,22 +21,6 @@ const toneIcon: Record<ConflictTone, typeof HollyIcon> = {
   danger: BaubleIcon,
   warn: HollyIcon,
   info: SparkleIcon,
-}
-
-/**
- * The engine speaks in ids and slot indexes. Admins do not — swap them for
- * pair names, player names and clock times before anything reaches the page.
- */
-function humanise(
-  text: string,
-  names: Record<string, string>,
-  slotLabels: Record<number, string>,
-): string {
-  let out = text
-  for (const id of Object.keys(names).sort((a, b) => b.length - a.length)) {
-    out = out.split(id).join(names[id])
-  }
-  return out.replace(/slot (\d+)/g, (whole, index: string) => slotLabels[Number(index)] ?? whole)
 }
 
 export function ConflictRail({
@@ -81,7 +65,7 @@ export function ConflictRail({
               {conflict.title}
             </p>
             <p className="mt-0.5 text-[0.8rem]">
-              {humanise(conflict.detail, names, slotLabels)}
+              {humaniseConflictText(conflict.detail, names, slotLabels)}
             </p>
             {onFocusMatch && conflict.matchIds.length > 0 && (
               <button

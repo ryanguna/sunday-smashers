@@ -211,7 +211,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "b": "Save"
           },
-          " or the Enter key."
+          " or the Enter key. A save takes a few seconds. Wait for the card to say Result in before you start the next slip."
         ]
       },
       {
@@ -319,7 +319,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "c": "/tv?scene=standings"
           },
-          " to hold the standings."
+          " to hold the standings. The bracket only shows once it is published. Before that the link shows standings."
         ],
         "image": {
           "src": "/runbook/15-tv-knockout.png",
@@ -403,7 +403,11 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "b": "Publish bracket"
           },
-          ". Do it for both divisions."
+          ", then ",
+          {
+            "b": "Publish the draw"
+          },
+          " to confirm. Switch division with the tabs at the top and do the same again."
         ],
         "image": {
           "src": "/runbook/12-knockout.png",
@@ -425,7 +429,15 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
       {
         "title": "Enter results as usual",
         "text": [
-          "Once both semis are saved, the final and third-place pairs fill in on their own. Place those two matches, then enter their results."
+          "Once both semis are saved, the final and third-place pairs fill in on their own. Place those two matches, then enter their results. A knockout match with no court and time is not in the round by round view. Open the ",
+          {
+            "b": "All matches"
+          },
+          " tab, type semi or final in the search box and press ",
+          {
+            "b": "Result"
+          },
+          "."
         ]
       },
       {

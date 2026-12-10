@@ -12,6 +12,7 @@ import type {
   ScheduleTeam,
   SchedulableMatch,
 } from '@/lib/schedule-admin'
+import { humaniseConflictText, playerNameMap, teamNameMap } from '@/lib/schedule-admin'
 import {
   previewReschedule,
   reschedulePatch,
@@ -86,8 +87,12 @@ export function MatchesRescheduleDialog({
   })
 
   const careWarnings = rescheduleWarnings(row)
+  const names = { ...teamNameMap(context.teams), ...playerNameMap(context.teams) }
+  const slotLabels: Record<number, string> = {}
+  for (const slot of context.slots) slotLabels[slot.index] = slot.label
+  const readable = (detail: string) => humaniseConflictText(detail, names, slotLabels)
   const conflictHeadlines = [...preview.blocking, ...preview.warnings].map(
-    (conflict) => `${conflict.title}: ${conflict.detail}`,
+    (conflict) => `${conflict.title}: ${readable(conflict.detail)}`,
   )
   const blocked = preview.unchanged || (preview.blocking.length > 0 && !acknowledged)
 
@@ -176,7 +181,7 @@ export function MatchesRescheduleDialog({
             <ul className="space-y-1 rounded-[var(--radius-md)] bg-[var(--color-warn-bg)] p-3 text-sm text-[var(--color-warn)]">
               {preview.warnings.map((conflict) => (
                 <li key={conflict.id}>
-                  <span className="font-bold">{conflict.title}.</span> {conflict.detail}
+                  <span className="font-bold">{conflict.title}.</span> {readable(conflict.detail)}
                 </li>
               ))}
             </ul>
@@ -188,7 +193,7 @@ export function MatchesRescheduleDialog({
               <ul className="mt-1 space-y-1">
                 {preview.blocking.map((conflict) => (
                   <li key={conflict.id}>
-                    <span className="font-bold">{conflict.title}.</span> {conflict.detail}
+                    <span className="font-bold">{conflict.title}.</span> {readable(conflict.detail)}
                   </li>
                 ))}
               </ul>

@@ -305,6 +305,22 @@ export function playerNameMap(teams: readonly ScheduleTeam[]): Record<string, st
   return map
 }
 
+/**
+ * The engine speaks in ids and slot indexes. Admins do not. Swap them for
+ * pair names, player names and round labels before anything reaches a page.
+ */
+export function humaniseConflictText(
+  text: string,
+  names: Record<string, string>,
+  slotLabels: Record<number, string>,
+): string {
+  let out = text
+  for (const id of Object.keys(names).sort((a, b) => b.length - a.length)) {
+    out = out.split(id).join(names[id])
+  }
+  return out.replace(/slot (\d+)/g, (whole, index: string) => slotLabels[Number(index)] ?? whole)
+}
+
 export function sideLabel(
   teamId: TeamId | null,
   source: string | null,
