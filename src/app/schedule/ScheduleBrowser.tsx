@@ -263,7 +263,7 @@ export function ScheduleBrowser({ matches, divisions }: ScheduleBrowserProps) {
                     onChange={(e) => setShowDuties(e.target.checked)}
                     className="h-4 w-4 accent-[var(--color-ink)]"
                   />
-                  Include officiating
+                  Show duties and breaks
                 </label>
               )}
               {(view === 'time' || view === 'court') && (
@@ -315,6 +315,7 @@ export function ScheduleBrowser({ matches, divisions }: ScheduleBrowserProps) {
         ) : (
           <PairsView
             pairs={pairCards}
+            matches={matches}
             divisionNames={divisionNames}
             showDuties={showDuties}
             gridClassName={styles.pairGrid}
