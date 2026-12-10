@@ -80,7 +80,7 @@ describe('missingSlips', () => {
     expect(missingSlips(before)).toEqual([])
 
     const after = deskRounds([row('m1', 's1', 'Court 1', done), row('m2', 's1', 'Court 2'), row('m3', 's2', 'Court 1', done)], slots)
-    expect(missingSlips(after)).toEqual([{ roundNumber: 1, time: '11:50 am', slotId: 's1', courtName: 'Court 2' }])
+    expect(missingSlips(after)).toEqual([{ roundNumber: 1, roundTitle: 'Round 1', time: '11:50 am', slotId: 's1', courtName: 'Court 2' }])
   })
 })
 
@@ -116,5 +116,24 @@ describe('quickResult', () => {
   it('refuses a match whose pairs are not decided yet', () => {
     const tbd = row('m9', 's1', 'Court 1', { teamA: { id: null, name: 'Winner of M1', players: [] } })
     expect(quickResult(tbd, '21', '9').ok).toBe(false)
+  })
+})
+
+describe('knockout round names', () => {
+  it('numbers round robin rounds and names knockout rounds', () => {
+    const named: ScheduleSlot[] = [
+      { id: 's1', index: 1, label: 'Round robin 1', startsAt: '2026-12-13T00:50:00Z' },
+      { id: 's2', index: 2, label: 'Semi-finals', startsAt: '2026-12-13T04:45:00Z' },
+      { id: 's3', index: 3, label: '4:00pm', startsAt: '2026-12-13T05:00:00Z' },
+    ]
+    const rounds = deskRounds(
+      [row('m1', 's1', 'Court 1'), row('m2', 's2', 'Court 1', { stage: 'semi' }), row('m3', 's3', 'Court 1', { stage: 'third_place' })],
+      named,
+    )
+    expect(rounds.map((r) => [r.title, r.short])).toEqual([
+      ['Round 1', 'R1'],
+      ['Semi-finals', 'Semis'],
+      ['Battle for 3rd', '3rd'],
+    ])
   })
 })

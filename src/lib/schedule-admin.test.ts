@@ -16,6 +16,7 @@ import {
   matchesNeedingVolunteers,
   matchesWithEmptySeats,
   matchLabel,
+  placeKnockout,
   placeMatch,
   placementsFromMatches,
   playerNameMap,
@@ -937,5 +938,77 @@ describe('schedulePatches', () => {
       { id: 'm2', court_id: null, time_slot_id: null },
       { id: 'm3', court_id: 'court-1', time_slot_id: 'slot-2' },
     ])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Knockout placement
+// ---------------------------------------------------------------------------
+
+describe('placeKnockout', () => {
+  const koCourts: ScheduleCourt[] = [1, 2, 3, 4].map((n) => ({ id: `c${n}`, name: `Court ${n}`, sortOrder: n }))
+  const koSlots: ScheduleSlot[] = [
+    { id: 'rr', index: 1, label: 'Round robin 19' },
+    { id: 'semi', index: 2, label: 'Semi-finals' },
+    { id: 'third', index: 3, label: 'Battle for 3rd' },
+    { id: 'wfinal', index: 4, label: "Women's Championship" },
+    { id: 'mfinal', index: 5, label: "Men's Championship" },
+  ]
+  const ko = (id: string, division: string, stage: SchedulableMatch['stage'], bracketKey: SchedulableMatch['bracketKey']): SchedulableMatch => ({
+    id,
+    divisionId: division,
+    divisionName: division,
+    stage,
+    round: null,
+    bracketKey,
+    teamAId: null,
+    teamBId: null,
+    sourceA: 'Winner of M1',
+    sourceB: 'Winner of M2',
+    courtId: null,
+    slotId: null,
+    status: 'scheduled',
+    hasResult: false,
+  })
+  const all = [
+    ko('wf', "Women's Doubles", 'final', 'FINAL'),
+    ko('w3', "Women's Doubles", 'third_place', 'THIRD'),
+    ko('ws2', "Women's Doubles", 'semi', 'M2'),
+    ko('ws1', "Women's Doubles", 'semi', 'M1'),
+    ko('mf', "Men's Doubles", 'final', 'FINAL'),
+    ko('m3', "Men's Doubles", 'third_place', 'THIRD'),
+    ko('ms2', "Men's Doubles", 'semi', 'M2'),
+    ko('ms1', "Men's Doubles", 'semi', 'M1'),
+  ]
+
+  it('puts each stage in the slot named for it, in the committee running order', () => {
+    const result = placeKnockout(all, koCourts, koSlots, {})
+    expect(result.placed).toBe(8)
+    expect(result.skipped).toBe(0)
+    expect(result.placements).toEqual({
+      ms1: { courtId: 'c1', slotId: 'semi' },
+      ms2: { courtId: 'c2', slotId: 'semi' },
+      ws1: { courtId: 'c3', slotId: 'semi' },
+      ws2: { courtId: 'c4', slotId: 'semi' },
+      w3: { courtId: 'c1', slotId: 'third' },
+      m3: { courtId: 'c2', slotId: 'third' },
+      wf: { courtId: 'c1', slotId: 'wfinal' },
+      mf: { courtId: 'c1', slotId: 'mfinal' },
+    })
+  })
+
+  it('leaves placed matches alone and works around them', () => {
+    const start: PlacementMap = { ms1: { courtId: 'c3', slotId: 'semi' }, rr1: { courtId: 'c1', slotId: 'rr' } }
+    const result = placeKnockout(all, koCourts, koSlots, start)
+    expect(result.placed).toBe(7)
+    expect(result.placements.ms1).toEqual({ courtId: 'c3', slotId: 'semi' })
+    expect(result.placements.rr1).toEqual({ courtId: 'c1', slotId: 'rr' })
+    expect(result.placements.ws1).toEqual({ courtId: 'c2', slotId: 'semi' })
+  })
+
+  it('skips a stage that has no slot named for it', () => {
+    const result = placeKnockout(all, koCourts, [koSlots[0], koSlots[1]], {})
+    expect(result.placed).toBe(4)
+    expect(result.skipped).toBe(4)
   })
 })

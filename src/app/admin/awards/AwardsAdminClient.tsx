@@ -444,13 +444,14 @@ function DivisionPanel({
             disabled={pending}
             onClick={() => setConfirmPublish(true)}
           >
-            Publish all
+            Publish {division.name} awards
           </Button>
           <Button variant="secondary" disabled={pending} onClick={() => setConfirmPublish(false)}>
-            Hide all
+            Hide {division.name} awards
           </Button>
           <p className="text-sm text-[var(--color-ink-soft)]">
-            Nothing appears on the public awards page until you publish it — no early reveals.
+            Each division is published by itself. Nothing shows on the public awards page until you
+            publish it.
           </p>
         </CardBody>
       </Card>
@@ -467,7 +468,7 @@ function DivisionPanel({
       <Modal
         open={confirmPublish !== null}
         onClose={() => setConfirmPublish(null)}
-        title={confirmPublish ? 'Publish the winners?' : 'Hide the winners?'}
+        title={confirmPublish ? `Publish the ${division.name} winners?` : `Hide the ${division.name} winners?`}
         description={
           confirmPublish
             ? 'Everyone with the link will see the podium immediately.'
@@ -529,7 +530,14 @@ function AwardsAdminInner({ divisions, definitions, isDemo }: AwardsAdminClientP
     (total, division) => total + publishedAwards(division.records).length,
     0,
   )
-  const anyUnconfirmed = divisions.some((division) => pendingConfirmations(division.records).length > 0)
+  const unconfirmed = divisions.filter((division) => pendingConfirmations(division.records).length > 0)
+  const anyUnconfirmed = unconfirmed.length > 0
+  // Confirmed but still hidden. Publishing is per division, so it is easy to
+  // publish one and walk away thinking both are out.
+  const unpublished = divisions.filter((division) => {
+    const saved = division.records.filter((record) => record.id !== null)
+    return saved.length > 0 && publishedAwards(division.records).length < saved.length
+  })
 
   return (
     <div>
@@ -552,11 +560,23 @@ function AwardsAdminInner({ divisions, definitions, isDemo }: AwardsAdminClientP
           <TrophyIcon size={20} className="mt-0.5 shrink-0" aria-hidden="true" />
           <p>
             <span className="font-[family-name:var(--font-heading)] font-bold">
-              Placings are waiting for you.
+              Placings are waiting for you in {unconfirmed.map((division) => division.name).join(' and ')}.
             </span>{' '}
             They come straight from the Championship and Battle for 3rd results — check the names and
             hit confirm.
           </p>
+        </div>
+      )}
+
+      {totalPublished > 0 && unpublished.length > 0 && (
+        <div
+          role="status"
+          className="mb-5 rounded-[var(--radius-md)] bg-[var(--color-warn-bg)] p-3.5 text-sm text-[var(--color-warn)]"
+        >
+          <span className="font-[family-name:var(--font-heading)] font-bold">
+            Not published yet: {unpublished.map((division) => division.name).join(' and ')}.
+          </span>{' '}
+          Open that tab and press its Publish button.
         </div>
       )}
 

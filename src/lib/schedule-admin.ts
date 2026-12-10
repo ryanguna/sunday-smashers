@@ -290,6 +290,66 @@ export function sortMatches(matches: readonly SchedulableMatch[]): SchedulableMa
 }
 
 // ---------------------------------------------------------------------------
+// Knockout placement
+// ---------------------------------------------------------------------------
+
+function isWomens(name: string): boolean {
+  return /women|ladies/i.test(name)
+}
+
+/** The time slot a knockout match belongs in, found by the slot's name. */
+function knockoutSlotFor(match: SchedulableMatch, slots: readonly ScheduleSlot[]): ScheduleSlot | null {
+  const named = (test: RegExp) => slots.filter((slot) => test.test(slot.label))
+  if (match.stage === 'semi') return named(/semi/i)[0] ?? null
+  if (match.stage === 'third_place') return named(/3rd|third/i)[0] ?? null
+  if (match.stage === 'final') {
+    const finals = named(/championship|final/i).filter((slot) => !/semi/i.test(slot.label))
+    const own = finals.find((slot) => isWomens(slot.label) === isWomens(match.divisionName) && /men/i.test(slot.label))
+    return own ?? finals[0] ?? null
+  }
+  return null
+}
+
+/**
+ * Put every unplaced knockout match into the slot named for its stage, on the
+ * lowest-numbered free court. Semi-finals go Men's then Women's. The Battle
+ * for 3rd goes Women's then Men's, which is the committee's running order.
+ * Matches already placed, and stages with no slot named for them, are left
+ * alone, so this is safe to press more than once.
+ */
+export function placeKnockout(
+  matches: readonly SchedulableMatch[],
+  courts: readonly ScheduleCourt[],
+  slots: readonly ScheduleSlot[],
+  placements: PlacementMap,
+): { placements: PlacementMap; placed: number; skipped: number } {
+  const courtOrder = [...courts].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, undefined, { numeric: true }))
+  const rank = (match: SchedulableMatch) => {
+    const womens = isWomens(match.divisionName) ? 1 : 0
+    return (match.stage === 'third_place' ? 1 - womens : womens) * 10 + (match.bracketKey === 'M2' ? 1 : 0)
+  }
+  const waiting = matches
+    .filter((match) => match.stage !== 'elims' && !placements[match.id])
+    .sort((a, b) => STAGE_ORDER[a.stage] - STAGE_ORDER[b.stage] || rank(a) - rank(b))
+
+  let next: PlacementMap = placements
+  let placed = 0
+  let skipped = 0
+  for (const match of waiting) {
+    const slot = knockoutSlotFor(match, slots)
+    const taken = new Set(Object.values(next).filter((p) => slot && p.slotId === slot.id).map((p) => p.courtId))
+    const court = slot ? courtOrder.find((c) => !taken.has(c.id)) : undefined
+    if (!slot || !court) {
+      skipped += 1
+      continue
+    }
+    next = placeMatch(next, match.id, { courtId: court.id, slotId: slot.id })
+    placed += 1
+  }
+  return { placements: next, placed, skipped }
+}
+
+// ---------------------------------------------------------------------------
 // Labels
 // ---------------------------------------------------------------------------
 

@@ -49,7 +49,11 @@ export function ConflictRail({
     )
   }
 
-  const shown = conflicts.slice(0, max)
+  // "No breather" is true of most pairs in a packed round robin. Listed in
+  // full it buries the clashes that actually stop a match being played.
+  const routine = conflicts.filter((c) => c.type === 'insufficient_rest')
+  const urgent = conflicts.filter((c) => c.type !== 'insufficient_rest')
+  const shown = urgent.slice(0, max)
 
   return (
     <ul className="flex flex-col gap-2" aria-live="polite">
@@ -79,9 +83,23 @@ export function ConflictRail({
           </li>
         )
       })}
-      {conflicts.length > shown.length && (
+      {urgent.length > shown.length && (
         <li className="rounded-[var(--radius-md)] bg-white/70 p-2.5 text-center text-xs font-semibold text-[var(--color-ink-muted)]">
-          + {conflicts.length - shown.length} more of the same kind
+          + {urgent.length - shown.length} more of the same kind
+        </li>
+      )}
+      {routine.length > 0 && (
+        <li className={cn('rounded-[var(--radius-md)] p-3', toneClasses.warn)}>
+          <details>
+            <summary className="cursor-pointer font-[family-name:var(--font-heading)] text-sm font-bold">
+              {routine.length} back-to-back game{routine.length === 1 ? '' : 's'} (a pair with no round off in between)
+            </summary>
+            <ul className="mt-1.5 flex flex-col gap-1 text-[0.8rem]">
+              {routine.map((conflict) => (
+                <li key={conflict.id}>{humaniseConflictText(conflict.detail, names, slotLabels)}</li>
+              ))}
+            </ul>
+          </details>
         </li>
       )}
     </ul>

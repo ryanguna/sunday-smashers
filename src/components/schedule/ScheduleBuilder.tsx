@@ -18,6 +18,7 @@ import {
   autoSchedule,
   buildTimeline,
   matchLabel,
+  placeKnockout,
   placeMatch,
   playerNameMap,
   restGaps,
@@ -193,6 +194,25 @@ export function ScheduleBuilder({
     })
   }
 
+  const knockoutWaiting = bench.filter((match) => match.stage !== 'elims').length
+
+  function handlePlaceKnockout() {
+    const result = placeKnockout(ordered, courts, slots, placements)
+    setPlacements(result.placements)
+    setPickedUp(null)
+    toast({
+      variant: result.placed === 0 || result.skipped > 0 ? 'warning' : 'festive',
+      title:
+        result.placed === 0
+          ? 'No knockout time slots found'
+          : `${result.placed} knockout match${result.placed === 1 ? '' : 'es'} placed`,
+      description:
+        result.skipped > 0
+          ? `${result.skipped} could not be placed. Add time slots named Semi-finals, Battle for 3rd and Championship, or place ${result.skipped === 1 ? 'it' : 'them'} by hand.`
+          : 'Check the courts and times in the grid, then press Publish.',
+    })
+  }
+
   function handleReset() {
     setPlacements(savedPlacements)
     setPartials({})
@@ -269,6 +289,11 @@ export function ScheduleBuilder({
             <SparkleIcon size={16} aria-hidden="true" />
             Auto-schedule
           </Button>
+          {knockoutWaiting > 0 && (
+            <Button variant="primary" size="sm" onClick={handlePlaceKnockout}>
+              Place {knockoutWaiting} knockout match{knockoutWaiting === 1 ? '' : 'es'}
+            </Button>
+          )}
           <Button variant="secondary" size="sm" onClick={handleReset}>
             Reset to saved
           </Button>
@@ -484,8 +509,11 @@ function BenchRail({
                   : 'bg-white text-[var(--color-ink)] hover:bg-[var(--color-brand-mint-light)]/60',
               )}
             >
-              <span className="mb-0.5 block">
+              <span className="mb-0.5 flex items-center gap-1.5">
                 <StagePill match={match} />
+                {match.stage !== 'elims' && (
+                  <span className="font-bold text-[var(--color-plum)]">{match.divisionName}</span>
+                )}
               </span>
               <span className="block font-semibold">{matchLabel(match, teamNames)}</span>
             </button>
