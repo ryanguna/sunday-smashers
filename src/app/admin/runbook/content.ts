@@ -30,7 +30,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
     "title": "Morning: pick the plan",
     "who": "System admin, with the director",
     "intro": [
-      "Do this before 11:30 am. The system starts on Plan A."
+      "Do this before 11:30 am. The committee has chosen Plan B and the system is set to it. Check the card shows Plan B in green."
     ],
     "steps": [
       {
@@ -303,40 +303,129 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
     "title": "Hall TV",
     "who": "Set once, then leave",
     "intro": [
-      "No sign-in needed. It updates itself about every 20 seconds."
+      "No sign-in needed. It fetches new results about every 20 seconds and changes slide every 15 seconds. Nobody needs to touch it."
     ],
     "steps": [
       {
         "title": "Open /tv and go full screen",
         "text": [
-          "It shows each court, who is next, and rotates through standings, results and records."
+          "The left side shows each court: the match on now and the next one. The right side rotates through slides. The top shows the round or stage that is on, and a progress bar. Pairs in the top 4 are shaded green."
         ],
         "image": {
           "src": "/runbook/14-tv.png",
-          "alt": "The tournament board with courts on the left and standings on the right",
+          "alt": "The tournament board with courts on the left and standings on the right, the top four pairs in green",
           "width": 1920,
           "height": 1080
         }
       },
       {
-        "title": "During finals",
+        "title": "It follows results, not the clock",
         "text": [
-          "Open ",
+          "A court moves to its next match only when the desk enters the result. If a slip is late, that court and the round name at the top stay on the old round. Keep results flowing and the TV stays right."
+        ]
+      },
+      {
+        "title": "The slides",
+        "text": [
           {
-            "c": "/tv?scene=knockout"
+            "b": "Standings"
           },
-          " to hold the bracket on screen. Use ",
+          " and ",
           {
-            "c": "/tv?scene=standings"
+            "b": "Sponsors"
           },
-          " to hold the standings. The bracket only shows once it is published. Before that the link shows standings."
+          " always show. ",
+          {
+            "b": "Latest results"
+          },
+          " and ",
+          {
+            "b": "Tournament records"
+          },
+          " join once results are in. ",
+          {
+            "b": "Knockout bracket"
+          },
+          " joins once a division has its first result. A slide with nothing to show is skipped. With all five, the loop takes 75 seconds."
+        ]
+      },
+      {
+        "title": "During the round robin",
+        "text": [
+          "The top shows the earliest round that still has a match without a result. The bracket slide is a forecast, titled ",
+          {
+            "b": "Knockout if the round robin ended now"
+          },
+          ". It shows rank 1 v 4 and rank 2 v 3 from the table as it stands, and it changes as results come in."
+        ]
+      },
+      {
+        "title": "After the last round robin result",
+        "text": [
+          "The top says ",
+          {
+            "b": "Round robin complete"
+          },
+          " and the bracket slide moves to the front of the loop. The courts say no more matches until the 8 knockout matches are published and placed."
+        ]
+      },
+      {
+        "title": "During the knockout",
+        "text": [
+          "The top shows ",
+          {
+            "b": "Semi-finals"
+          },
+          ", then ",
+          {
+            "b": "Battle for 3rd"
+          },
+          ", then ",
+          {
+            "b": "Championship"
+          },
+          ". Each court names its match, for example Women's Doubles, Semi-final 1. The bracket shows court, time and scores, with winners in green. A gold Champions banner appears when a Championship result is entered. When both divisions have a champion the top says ",
+          {
+            "b": "Tournament complete"
+          },
+          "."
         ],
         "image": {
           "src": "/runbook/15-tv-knockout.png",
-          "alt": "The tournament board showing the knockout bracket",
+          "alt": "The tournament board showing the knockout bracket, semi-finals feeding the Championship",
           "width": 1920,
           "height": 1080
         }
+      },
+      {
+        "title": "Hold one slide",
+        "text": [
+          "Add a scene to the address to stop the rotation: ",
+          {
+            "c": "/tv?scene=sponsors"
+          },
+          ", ",
+          {
+            "c": "/tv?scene=knockout"
+          },
+          ", ",
+          {
+            "c": "/tv?scene=standings"
+          },
+          ", ",
+          {
+            "c": "/tv?scene=results"
+          },
+          " or ",
+          {
+            "c": "/tv?scene=records"
+          },
+          ". Use the sponsors one during a break or the awarding. Open plain ",
+          {
+            "c": "/tv"
+          },
+          " to start the rotation again."
+        ]
       }
     ]
   },
