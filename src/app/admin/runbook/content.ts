@@ -127,6 +127,16 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
         ]
       },
       {
+        "title": "Blank knockout slips",
+        "text": [
+          "Choose ",
+          {
+            "b": "Blank knockout slips"
+          },
+          " and print one page. It has 8 slips, 4 for each division, with the pairs left blank. The desk writes the pairs, court and time on each by hand once the bracket is known."
+        ]
+      },
+      {
         "title": "Optional: a list by pair",
         "text": [
           "On the public ",
@@ -207,11 +217,11 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
       {
         "title": "Type the scores and save",
         "text": [
-          "Type each pair's score into the two boxes. Check the line underneath names the right winner. Press ",
+          "Type each pair’s score into the two boxes. Check the line underneath names the right winner. Press ",
           {
             "b": "Save"
           },
-          " or the Enter key. A save takes a few seconds. Wait for the card to say Result in before you start the next slip."
+          " or the Enter key. A save takes a few seconds. The card turns green and says Saved. You can start typing the next court’s card while it saves."
         ]
       },
       {
@@ -389,7 +399,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
     "title": "After the last round: finals",
     "who": "System admin, with the director",
     "intro": [
-      "All 110 results must be in first. Check the desk copies for blank rows."
+      "All 110 results must be in first. Check the desk copies for blank rows. Knockout times are the same on Plan A and Plan B."
     ],
     "steps": [
       {
@@ -399,7 +409,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "b": "Admin, Draw"
           },
-          ", knockout view. Check the top 4 in each division, then press ",
+          ", knockout view. Check the top 4, then press ",
           {
             "b": "Publish bracket"
           },
@@ -417,27 +427,41 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
         }
       },
       {
-        "title": "Give the semis a court and time",
+        "title": "Place all 8 knockout matches",
         "text": [
           "Open ",
           {
             "b": "Admin, Schedule"
           },
-          ", place both semi-finals for each division, and publish. Until you do, they do not show on the schedule."
+          " and press ",
+          {
+            "b": "Place 8 knockout matches"
+          },
+          ". Check the grid: semi-finals at 3:45 pm on Courts 1 to 4, Battle for 3rd at 4:00 pm on Courts 1 and 2, Women’s Championship at 4:30 pm and Men’s Championship at 5:00 pm on Court 1. Then press ",
+          {
+            "b": "Publish"
+          },
+          ". Place all 8 at once. The finals show TBC until the semi-finals are in."
+        ]
+      },
+      {
+        "title": "Fill in the blank slips",
+        "text": [
+          "Write the pairs, court and time on the 4 semi-final slips and hand them out. The director names an umpire for each knockout match, because the system has none rostered. Do the same for the other 4 slips once the semi-finals finish."
         ]
       },
       {
         "title": "Enter results as usual",
         "text": [
-          "Once both semis are saved, the final and third-place pairs fill in on their own. Place those two matches, then enter their results. A knockout match with no court and time is not in the round by round view. Open the ",
+          "In ",
           {
-            "b": "All matches"
+            "b": "Admin, Matches"
           },
-          " tab, type semi or final in the search box and press ",
+          " the desk view moves on to ",
           {
-            "b": "Result"
+            "b": "Semi-finals"
           },
-          "."
+          " by itself. Once both semis in a division are saved, its Battle for 3rd and Championship pairs fill in on their own."
         ]
       },
       {
@@ -451,7 +475,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "b": "Confirm all placings"
           },
-          ", add any other awards, then publish."
+          ", add any other awards, then press the Publish button for that division. Each division is confirmed and published by itself, so switch tab and do the other one too."
         ],
         "image": {
           "src": "/runbook/13-awards.png",

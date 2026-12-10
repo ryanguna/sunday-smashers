@@ -30,18 +30,19 @@ export const metadata: Metadata = {
 /** Signed-in organisers only, so never prerender. */
 export const dynamic = 'force-dynamic'
 
-type Show = 'all' | 'wall' | 'desk' | 'slips'
+type Show = 'all' | 'wall' | 'desk' | 'slips' | 'knockout'
 
 const SHOW_OPTIONS: readonly { value: Show; label: string }[] = [
   { value: 'all', label: 'Everything' },
   { value: 'wall', label: 'Wall copies' },
   { value: 'desk', label: 'Desk copies' },
   { value: 'slips', label: 'Result slips' },
+  { value: 'knockout', label: 'Blank knockout slips' },
 ]
 
 /** `sheets` is the old name for the one layout there used to be. */
 function parseShow(value: string | undefined): Show {
-  if (value === 'wall' || value === 'desk' || value === 'slips') return value
+  if (value === 'wall' || value === 'desk' || value === 'slips' || value === 'knockout') return value
   return value === 'sheets' ? 'desk' : 'all'
 }
 
@@ -322,6 +323,70 @@ function ResultSlip({
   )
 }
 
+const KNOCKOUT_SLIPS = ['Semi-final 1', 'Semi-final 2', 'Battle for 3rd', 'Championship'] as const
+
+/**
+ * Knockout slips with the pairs left blank, four per division.
+ *
+ * Who plays the knockout is only known once the round robin ends, and there
+ * may be no printer at the hall. These print ahead of the day and are filled
+ * in by hand.
+ */
+function BlankKnockoutSlips({ divisions, rules }: { divisions: readonly string[]; rules: string }) {
+  const slips = divisions.flatMap((division) => KNOCKOUT_SLIPS.map((stage) => ({ division, stage })))
+  const pages: (typeof slips)[] = []
+  for (let i = 0; i < slips.length; i += 8) pages.push(slips.slice(i, i + 8))
+  return (
+    <>
+      {pages.map((page, p) => (
+        <section key={p} className={styles.slipPage} aria-label={`Blank knockout result slips, page ${p + 1}`}>
+          <div className={styles.slipGrid}>
+            {page.map((slip) => (
+              <div key={`${slip.division}-${slip.stage}`} className={styles.slip}>
+                <p className="text-base font-extrabold">
+                  {slip.division} &middot; {slip.stage}
+                </p>
+                <p className={cn(styles.small, 'mt-1')}>Court: ________ &middot; Time: ________ &middot; {rules}</p>
+                <table className="mt-2 w-full border-collapse">
+                  <thead className="sr-only">
+                    <tr>
+                      <th scope="col">Winner</th>
+                      <th scope="col">Pair</th>
+                      <th scope="col">Score</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(['A', 'B'] as const).map((side) => (
+                      <tr key={side}>
+                        <td className="w-6 py-2 align-middle">
+                          <span className={styles.tick} />
+                        </td>
+                        <td className="py-2 align-bottom">
+                          <span className="block border-b border-black">&nbsp;</span>
+                        </td>
+                        <td className="w-14 py-2 text-right align-middle">
+                          <span className={styles.slipScore} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className={styles.small}>
+                  Write both pairs&rsquo; names. Tick the winner. Write each pair&rsquo;s final score in its box.
+                </p>
+                <p className={cn(styles.small, 'mt-1.5')}>Umpire: ________________________</p>
+                <p className={cn(styles.small, 'mt-1 font-bold')}>
+                  Hand this slip to the reception desk straight after the match.
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </>
+  )
+}
+
 /** Slips for one court, eight to a page (two columns of four). */
 function CourtSlips({
   group,
@@ -486,7 +551,14 @@ export default async function CourtSheetsPage({
         )}
       </div>
 
-      {groups.length === 0 ? (
+      {show === 'knockout' ? (
+        <div className={styles.doc}>
+          <BlankKnockoutSlips
+            divisions={divisions.map((d) => d.name)}
+            rules={rulesLabel(matches.find((m) => m.stage !== 'elims') ?? matches[matches.length - 1] ?? { pointsToWin: 21, deuce: false } as PublicMatch)}
+          />
+        </div>
+      ) : groups.length === 0 ? (
         <p className="rounded-[var(--radius-sm)] border border-[var(--color-brand-lilac)] bg-white px-4 py-8 text-center text-sm text-[var(--color-ink-soft)]">
           No matches are on a court yet. Build the schedule first, then come back to print.
         </p>

@@ -1,11 +1,11 @@
 'use client'
 
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 
 import { cn } from '@/lib/cn'
 import { MATCH_STATUS_LABELS, isDecidedStatus, type AdminMatchRow, type MatchResultPatch } from '@/lib/match-admin'
 import { currentRoundIndex, deskRounds, missingSlips, parseScore, quickResult, type DeskRound } from '@/lib/match-desk'
-import type { ScheduleSlot } from '@/lib/schedule-admin'
+import { STAGE_LABELS, type ScheduleSlot } from '@/lib/schedule-admin'
 
 /**
  * The front desk's screen: one round, every court, no scrolling.
@@ -56,6 +56,9 @@ function CourtCard({
   const [scoreB, setScoreB] = useState('')
   const [errors, setErrors] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
+  // Saved, but the page has not caught up yet. Keep the typed score on the
+  // card until it does: a card that goes blank reads as "not saved".
+  const [justSaved, setJustSaved] = useState(false)
 
   const decided = isDecidedStatus(row.status)
   const cancelled = row.status === 'cancelled'
@@ -74,11 +77,9 @@ function CourtCard({
     setSaving(true)
     const saved = await onQuickSave({ row, patch: result.patch, summary: result.summary })
     setSaving(false)
-    if (saved) {
-      setScoreA('')
-      setScoreB('')
-    }
+    if (saved) setJustSaved(true)
   }
+  const settling = justSaved && !decided
 
   const sides = [
     { key: 'a' as const, team: row.teamA, score: row.scoreA, value: scoreA, set: setScoreA },
@@ -91,14 +92,17 @@ function CourtCard({
       aria-label={`${row.courtName ?? 'No court'}: ${row.teamA.name} v ${row.teamB.name}`}
       className={cn(
         'flex min-w-0 flex-col rounded-[var(--radius-md)] border-2 bg-white px-3 py-2.5',
-        decided ? 'border-[var(--color-success)]' : cancelled ? 'border-[var(--color-line)]' : 'border-[var(--color-brand-lilac)]',
+        decided || settling ? 'border-[var(--color-success)]' : cancelled ? 'border-[var(--color-line)]' : 'border-[var(--color-brand-lilac)]',
       )}
     >
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="font-[family-name:var(--font-heading)] text-xl font-extrabold text-[var(--color-plum)]">
           {row.courtName ?? 'No court'}
         </h3>
-        <span className="truncate text-xs font-semibold text-[var(--color-ink-muted)]">{row.divisionName}</span>
+        <span className="truncate text-xs font-semibold text-[var(--color-ink-muted)]">
+          {row.divisionName}
+          {row.stage !== 'elims' && <strong className="text-[var(--color-plum)]"> · {STAGE_LABELS[row.stage]}</strong>}
+        </span>
       </div>
 
       <div className="mt-1.5 flex flex-col gap-1.5">
@@ -128,7 +132,7 @@ function CourtCard({
                   pattern="[0-9]*"
                   maxLength={2}
                   autoComplete="off"
-                  disabled={!ready || cancelled || saving}
+                  disabled={!ready || cancelled || saving || settling}
                   value={side.value}
                   onChange={(e) => {
                     side.set(e.target.value.replace(/\D/g, ''))
@@ -145,6 +149,8 @@ function CourtCard({
       <div className="mt-1.5 min-h-[2.5rem] text-[13px] leading-snug" aria-live="polite">
         {errors.length > 0 ? (
           <p className="font-semibold text-[var(--color-danger)]">{errors.join(' ')}</p>
+        ) : settling ? (
+          <p className="font-semibold text-[var(--color-success)]">Saved.</p>
         ) : decided ? (
           <p className="font-semibold text-[var(--color-success)]">
             Result in{row.status !== 'completed' ? ` · ${MATCH_STATUS_LABELS[row.status]}` : ''}
@@ -163,7 +169,7 @@ function CourtCard({
       </div>
 
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-        {!decided && !cancelled && (
+        {!decided && !cancelled && !settling && (
           <button
             type="submit"
             disabled={!ready || saving || !bothTyped}
@@ -192,6 +198,13 @@ export function MatchesDeskView({ rows, slots, onQuickSave, onEditResult, onResc
   const index = pickedIndex === -1 ? current : pickedIndex
   const round = rounds[index]
   const missing = useMemo(() => missingSlips(rounds), [rounds])
+  // The strip is wider than the screen once the knockout is added, so keep
+  // the round being worked on in view.
+  const selectedRef = useRef<HTMLButtonElement>(null)
+  const selectedSlot = round?.slotId
+  useEffect(() => {
+    selectedRef.current?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  }, [selectedSlot])
   const unplaced = rows.filter((row) => !row.slotId).length
 
   if (!round) {
@@ -215,7 +228,7 @@ export function MatchesDeskView({ rows, slots, onQuickSave, onEditResult, onResc
             <span key={`${slip.slotId}-${slip.courtName}`}>
               {i > 0 && ', '}
               <button type="button" className="font-bold underline" onClick={() => setPicked(slip.slotId)}>
-                Round {slip.roundNumber} {slip.courtName}
+                {slip.roundTitle} {slip.courtName}
               </button>
             </span>
           ))}
@@ -230,6 +243,7 @@ export function MatchesDeskView({ rows, slots, onQuickSave, onEditResult, onResc
             return (
               <li key={r.slotId} className="min-w-[3.4rem] flex-1">
                 <button
+                  ref={selected ? selectedRef : undefined}
                   type="button"
                   aria-current={selected ? 'true' : undefined}
                   onClick={() => go(i)}
@@ -243,7 +257,7 @@ export function MatchesDeskView({ rows, slots, onQuickSave, onEditResult, onResc
                   )}
                 >
                   <span className="text-[10px] font-bold uppercase tracking-wide">
-                    {i === current && r.outstanding > 0 ? 'Now' : `R${r.number}`}
+                    {i === current && r.outstanding > 0 ? 'Now' : r.short}
                   </span>
                   <span className="whitespace-nowrap text-xs font-extrabold tabular-nums">{r.time.replace(/\s?[ap]m$/i, '')}</span>
                   <span className="text-[11px] font-semibold tabular-nums">
@@ -259,7 +273,7 @@ export function MatchesDeskView({ rows, slots, onQuickSave, onEditResult, onResc
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-baseline gap-3">
           <h2 className="font-[family-name:var(--font-heading)] text-2xl font-extrabold text-[var(--color-plum)]">
-            Round {round.number} · {round.time}
+            {round.title} · {round.time}
           </h2>
           <p className="text-sm font-semibold text-[var(--color-ink-soft)]">
             {round.outstanding === 0
@@ -284,7 +298,7 @@ export function MatchesDeskView({ rows, slots, onQuickSave, onEditResult, onResc
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {round.rows.map((row) => (
-          <CourtCard key={row.id} row={row} onQuickSave={onQuickSave} onEditResult={onEditResult} onReschedule={onReschedule} />
+          <CourtCard key={`${row.id}-${row.status}`} row={row} onQuickSave={onQuickSave} onEditResult={onEditResult} onReschedule={onReschedule} />
         ))}
       </div>
 

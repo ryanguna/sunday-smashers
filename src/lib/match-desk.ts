@@ -27,6 +27,10 @@ export interface DeskRound {
   /** Clock time when known, otherwise the organiser's label. */
   time: string
   label: string
+  /** What the desk calls it: "Round 7", or the slot's own name for the knockout. */
+  title: string
+  /** A few letters for the round strip: "R7", "Semis", "3rd", "Final". */
+  short: string
   /** This round's matches in court order. */
   rows: AdminMatchRow[]
   /** Matches that still need a result. A cancelled match needs none. */
@@ -61,11 +65,27 @@ export function deskRounds(rows: readonly AdminMatchRow[], slots: readonly Sched
         number: i + 1,
         time: formatSlotTime(slot.startsAt) ?? slot.label,
         label: slot.label,
+        ...roundNames(inRound, slot.label, i + 1),
         rows: inRound,
         outstanding: inRound.filter((row) => !isSettled(row)).length,
         entered: inRound.filter((row) => isDecidedStatus(row.status)).length,
       }
     })
+}
+
+const KNOCKOUT_SHORT: Record<string, string> = { semi: 'Semis', third_place: '3rd', final: 'Final' }
+
+/**
+ * A round robin round is known by its number. A knockout round is known by
+ * what it decides, so "Round 20" would send the desk hunting for the semis.
+ */
+function roundNames(rows: readonly AdminMatchRow[], slotLabel: string, number: number): { title: string; short: string } {
+  const knockout = rows.find((row) => row.stage !== 'elims')
+  if (!knockout) return { title: `Round ${number}`, short: `R${number}` }
+  // A slot labelled with only its clock time is no name at all.
+  const named = /[a-z]{3}/i.test(slotLabel) && !/^round robin/i.test(slotLabel) ? slotLabel.trim() : null
+  const short = KNOCKOUT_SHORT[knockout.stage] ?? 'KO'
+  return { title: named ?? (short === '3rd' ? 'Battle for 3rd' : short === 'Semis' ? 'Semi-finals' : short), short }
 }
 
 /** The round the desk should be on: the earliest one still waiting on a slip. */
@@ -76,6 +96,7 @@ export function currentRoundIndex(rounds: readonly DeskRound[]): number {
 
 export interface MissingSlip {
   roundNumber: number
+  roundTitle: string
   time: string
   slotId: string
   courtName: string
@@ -96,6 +117,7 @@ export function missingSlips(rounds: readonly DeskRound[]): MissingSlip[] {
       .filter((row) => !isSettled(row))
       .map((row) => ({
         roundNumber: round.number,
+        roundTitle: round.title,
         time: round.time,
         slotId: round.slotId,
         courtName: row.courtName ?? 'No court',
