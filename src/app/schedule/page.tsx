@@ -20,11 +20,13 @@ export default async function SchedulePage() {
   return (
     <PageGate pageKey="schedule">
       <main className="mx-auto max-w-5xl px-4 pt-10 pb-20 sm:px-6">
-        <ResultsPageHeader
-          title="Match Schedule"
-          description="Every match by time slot and court. The pairs in the next match on each court officiate: umpire, scoresheet and two line judges. A pair that is late or does not show forfeits."
-          meta={zone ? `All times are ${zone} (Sydney and Melbourne time).` : undefined}
-        />
+        <div data-print-hide>
+          <ResultsPageHeader
+            title="Match Schedule"
+            description="Every match by time slot and court. Officials come from the pairs playing next on that court. Use By pair or My day to see when you play and when you officiate. A pair that is late or does not show forfeits."
+            meta={zone ? `All times are ${zone} (Sydney and Melbourne time).` : undefined}
+          />
+        </div>
         <section aria-label="Full match schedule" className="mt-5">
           <ScheduleBrowser matches={matches} divisions={divisions} />
         </section>
