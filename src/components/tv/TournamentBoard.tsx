@@ -8,6 +8,7 @@ import type {
   BoardCourt,
   BoardCourtMatch,
   BoardKnockout,
+  BoardKnockoutMatch,
   BoardRecord,
   BoardResult,
   BoardStandings,
@@ -114,6 +115,11 @@ function CourtRow({ court }: { court: BoardCourt }) {
               <span className={cn('font-normal', DIM)}>v</span> {current.teamB}
             </p>
             <p className={cn('truncate text-[length:calc(0.9*var(--u))] leading-[1.35]', DIM)}>
+              {current.stageLabel && (
+                <>
+                  <span className={cn('font-bold', ACCENT)}>{current.stageLabel}</span> &middot;{' '}
+                </>
+              )}
               {current.inPlay ? (
                 <span className="font-bold text-[var(--color-success)]">In play</span>
               ) : (
@@ -125,6 +131,7 @@ function CourtRow({ court }: { court: BoardCourt }) {
               <p className="truncate text-[length:calc(0.9*var(--u))] leading-[1.35] text-[var(--color-ink-soft)]">
                 <span className={cn('font-bold uppercase tracking-wide', ACCENT)}>Next</span>{' '}
                 {next.time && <>{next.time} </>}
+                {next.stageLabel && <>{next.stageLabel} &middot; </>}
                 <Fixture match={next} />
               </p>
             )}
@@ -251,44 +258,117 @@ function RecordsScene({ records }: { records: readonly BoardRecord[] }) {
   )
 }
 
+/** "Winner of Semi-final 1" is too long for a bracket box on the hall screen. */
+function shortSource(name: string): string {
+  return name.replace(/^(Winner|Loser) of (?:Semi-final |M)(\d)$/i, '$1 SF$2')
+}
+
+function BracketMatch({ match, final = false }: { match: BoardKnockoutMatch; final?: boolean }) {
+  const where = [match.court, match.time].filter(Boolean).join(' · ')
+  return (
+    <div
+      className={cn(
+        'flex w-full flex-col justify-center rounded-[calc(0.8*var(--u))] border bg-[var(--color-frost)] px-[calc(0.7*var(--u))] py-[0.8vh]',
+        final ? 'border-[calc(0.18*var(--u))] border-[var(--color-brand-gold)]' : 'border-[var(--color-line)]',
+        match.inPlay && 'border-[var(--color-success)]',
+      )}
+    >
+      {/* Label and place on separate lines: side by side they clipped each
+          other in the narrow Championship box. */}
+      <span className={cn('flex items-center gap-[calc(0.4*var(--u))] text-[length:calc(0.9*var(--u))] font-bold uppercase leading-tight tracking-wider', ACCENT)}>
+        {final && <TrophyIcon className="h-[calc(1.1*var(--u))] w-[calc(1.1*var(--u))] shrink-0" aria-hidden="true" />}
+        <span className="truncate">{match.label}</span>
+      </span>
+      {(match.inPlay || where) && (
+        <span className={cn('truncate text-[length:calc(0.8*var(--u))] leading-tight', match.inPlay ? 'font-bold text-[var(--color-success)]' : DIM)}>
+          {match.inPlay ? `In play${match.court ? ` · ${match.court}` : ''}` : where}
+        </span>
+      )}
+      {(['A', 'B'] as const).map((side) => {
+        const won = match.winner === side
+        const lost = match.winner !== null && !won
+        const score = side === 'A' ? match.scoreA : match.scoreB
+        return (
+          <span key={side} className="flex items-baseline justify-between gap-[calc(0.8*var(--u))] text-[length:calc(1.2*var(--u))] leading-snug">
+            <span className={cn('truncate', won ? 'font-extrabold text-[var(--color-success)]' : lost ? cn('font-semibold', DIM) : 'font-semibold')}>
+              {shortSource(side === 'A' ? match.teamA : match.teamB)}
+            </span>
+            {score != null && <span className="font-extrabold tabular-nums">{score}</span>}
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
+ * The knockout as a bracket: semi-finals on the left feeding the Championship
+ * on the right, with the Battle for 3rd underneath. The same picture as the
+ * public bracket page, sized for the hall screen.
+ */
 function KnockoutScene({ knockout }: { knockout: readonly BoardKnockout[] }) {
   const projected = knockout.some((k) => !k.confirmed)
+  const line = 'border-[var(--color-brand-lilac)]'
   return (
     <div className="flex h-full flex-col">
-      <PanelTitle aside={projected ? 'Changes as results come in' : undefined}>
-        {projected ? 'Semi-finals if the round robin ended now' : 'Finals'}
+      <PanelTitle aside={projected ? 'Changes as results come in' : 'Semi-finals, Battle for 3rd and Championship'}>
+        {projected ? 'Knockout if the round robin ended now' : 'Knockout bracket'}
       </PanelTitle>
       <div className={cn('grid min-h-0 flex-1 gap-[calc(1.5*var(--u))]', knockout.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
-        {knockout.map((division) => (
-          <div key={division.division} className="flex min-h-0 flex-col gap-[1vh]">
-            <p className="text-[length:calc(1.3*var(--u))] font-bold">{division.divisionLabel}</p>
-            {division.champion && (
-              <p className="flex items-center gap-[calc(0.6*var(--u))] rounded-[calc(0.8*var(--u))] bg-[var(--color-brand-gold)] px-[calc(1*var(--u))] py-[1vh] text-[length:calc(1.5*var(--u))] font-extrabold text-[var(--color-plum)]">
-                <TrophyIcon className="h-[calc(1.8*var(--u))] w-[calc(1.8*var(--u))]" /> Champions: {division.champion}
-              </p>
-            )}
-            {division.matches.map((match) => (
-              <div key={match.label} className="flex min-h-0 flex-1 flex-col justify-center rounded-[calc(0.8*var(--u))] border border-[var(--color-line)] bg-[var(--color-frost)] px-[calc(1*var(--u))]">
-                <span className={cn('text-[length:calc(0.9*var(--u))] font-bold uppercase tracking-wider', ACCENT)}>{match.label}</span>
-                {(['A', 'B'] as const).map((side) => {
-                  const won = match.winner === side
-                  const score = side === 'A' ? match.scoreA : match.scoreB
-                  return (
-                    <span key={side} className="flex items-baseline justify-between gap-[calc(1*var(--u))] text-[length:calc(1.45*var(--u))] leading-snug">
-                      <span className={cn('truncate', won ? 'font-extrabold text-[var(--color-success)]' : 'font-semibold')}>
-                        {side === 'A' ? match.teamA : match.teamB}
-                      </span>
-                      {score != null && <span className="font-extrabold tabular-nums">{score}</span>}
-                    </span>
-                  )
-                })}
-              </div>
-            ))}
-            {division.firstOut && (
-              <p className={cn('text-[length:calc(1*var(--u))]', DIM)}>First pair outside the places: {division.firstOut}</p>
-            )}
-          </div>
-        ))}
+        {knockout.map((division) => {
+          const find = (key: BoardKnockoutMatch['key']) => division.matches.find((m) => m.key === key)
+          const semis = [find('M1'), find('M2')].filter((m): m is BoardKnockoutMatch => Boolean(m))
+          const final = find('FINAL')
+          const third = find('THIRD')
+          return (
+            <div key={division.division} className="flex min-h-0 flex-col gap-[1vh]">
+              <p className="text-[length:calc(1.3*var(--u))] font-bold">{division.divisionLabel}</p>
+              {division.champion && (
+                <p className="flex items-center gap-[calc(0.6*var(--u))] rounded-[calc(0.8*var(--u))] bg-[var(--color-brand-gold)] px-[calc(1*var(--u))] py-[1vh] text-[length:calc(1.5*var(--u))] font-extrabold text-[var(--color-plum)]">
+                  <TrophyIcon className="h-[calc(1.8*var(--u))] w-[calc(1.8*var(--u))]" /> Champions: {division.champion}
+                </p>
+              )}
+              {semis.length === 2 && final ? (
+                <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_calc(0.7*var(--u))_calc(0.7*var(--u))_minmax(0,1fr)]">
+                  <div className="grid min-h-0 grid-rows-2">
+                    {semis.map((match) => (
+                      <div key={match.key} className="flex min-h-0 items-center">
+                        <BracketMatch match={match} />
+                      </div>
+                    ))}
+                  </div>
+                  {/* The arms run from the middle of each semi-final and meet
+                      at the Championship. */}
+                  <div className="grid grid-rows-4" aria-hidden="true">
+                    <span />
+                    <span className={cn('row-span-2 rounded-r-[calc(0.5*var(--u))] border-y-[calc(0.15*var(--u))] border-r-[calc(0.15*var(--u))]', line)} />
+                    <span />
+                  </div>
+                  <div className="flex items-center" aria-hidden="true">
+                    <span className={cn('w-full border-t-[calc(0.15*var(--u))]', line)} />
+                  </div>
+                  <div className="flex min-h-0 items-center">
+                    <BracketMatch match={final} final />
+                  </div>
+                </div>
+              ) : (
+                <div className="flex min-h-0 flex-1 flex-col justify-center gap-[1vh]">
+                  {[...semis, ...(final ? [final] : [])].map((match) => (
+                    <BracketMatch key={match.key} match={match} final={match.key === 'FINAL'} />
+                  ))}
+                </div>
+              )}
+              {third && (
+                <div className="shrink-0">
+                  <BracketMatch match={third} />
+                </div>
+              )}
+              {division.firstOut && (
+                <p className={cn('shrink-0 text-[length:calc(1*var(--u))]', DIM)}>First pair outside the places: {division.firstOut}</p>
+              )}
+            </div>
+          )
+        })}
       </div>
     </div>
   )
@@ -324,12 +404,16 @@ export function TournamentBoard({ board, dateLabel, fixedScene = null }: Tournam
   const scenes = useMemo<SceneKey[]>(() => {
     const list: SceneKey[] = ['standings']
     if (board.results.length > 0) list.push('results')
-    if (board.knockout.length > 0) list.push('knockout')
+    if (board.knockout.length > 0) {
+      // Once the round robin is over the bracket is the news, so it leads.
+      if (board.phase === 'knockout' || board.phase === 'finished') list.unshift('knockout')
+      else list.push('knockout')
+    }
     if (board.records.length > 0) list.push('records')
     // Always in the rotation, so the sponsors are on the hall screen all day.
     list.push('sponsors')
     return list
-  }, [board.results.length, board.knockout.length, board.records.length])
+  }, [board.results.length, board.knockout.length, board.records.length, board.phase])
 
   const [index, setIndex] = useState(0)
   useEffect(() => {

@@ -618,21 +618,44 @@ function assertUniqueTeams(teams: readonly TeamId[]): void {
 // ---------------------------------------------------------------------------
 
 /**
- * The Championship is the one match played with deuce: at 20-all a pair needs
- * a two-point lead, and at 23-all the next point wins. That is the
- * committee's "max 47 points" final. Semi-finals and the Battle for 3rd keep
- * the division's knockout rules unchanged.
+ * The committee's knockout format.
+ *
+ * Semi-finals and the Battle for 3rd are the division's knockout game with
+ * deuce: at 20-all a pair needs a two-point lead, and at 29-all the next
+ * point wins. The Championship is one long game, first to 30 with no deuce,
+ * and the pairs change ends when the leader reaches 15.
  */
-export const CHAMPIONSHIP_EXTRA_POINTS = 3
+export const CHAMPIONSHIP_POINTS = 30
+export const CHAMPIONSHIP_CHANGE_ENDS_AT = 15
+export const KNOCKOUT_DEUCE_EXTRA_POINTS = 9
 
 /** The rules one knockout match is played under. */
 export function knockoutStageRules(stage: MatchStage, finals: StageRules): StageRules {
-  if (stage !== 'final' || finals.deuce) return finals
-  return { pointsToWin: finals.pointsToWin, deuce: true, cap: finals.pointsToWin + CHAMPIONSHIP_EXTRA_POINTS }
+  if (stage === 'final') return { pointsToWin: CHAMPIONSHIP_POINTS, deuce: false }
+  return { pointsToWin: finals.pointsToWin, deuce: true, cap: finals.pointsToWin + KNOCKOUT_DEUCE_EXTRA_POINTS }
 }
 
-/** How a match's scoring reads on paper and on a card. */
-export function rulesText(rules: { pointsToWin: number; deuce: boolean; cap?: number | null }): string {
-  if (!rules.deuce) return `First to ${rules.pointsToWin}, no deuce`
+/**
+ * How a match's scoring reads on paper and on a card. Pass the stage where it
+ * is known, so a Championship also says when the pairs change ends.
+ */
+export function rulesText(rules: {
+  pointsToWin: number
+  deuce: boolean
+  cap?: number | null
+  stage?: MatchStage
+}): string {
+  if (!rules.deuce) {
+    const ends =
+      rules.stage === 'final' && rules.pointsToWin === CHAMPIONSHIP_POINTS
+        ? `, change ends at ${CHAMPIONSHIP_CHANGE_ENDS_AT}`
+        : ''
+    return `First to ${rules.pointsToWin}, no deuce${ends}`
+  }
   return rules.cap ? `First to ${rules.pointsToWin}, deuce at ${rules.pointsToWin - 1}-all, capped at ${rules.cap}` : `First to ${rules.pointsToWin}, with deuce`
+}
+
+/** The rules line for one knockout stage of a division. */
+export function knockoutRulesText(stage: MatchStage, finals: StageRules): string {
+  return rulesText({ ...knockoutStageRules(stage, finals), stage })
 }

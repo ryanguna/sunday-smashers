@@ -12,7 +12,7 @@ import {
 import { formatSlotTime } from '@/lib/results-view'
 import { cn } from '@/lib/cn'
 import { PageGate } from '@/components/PageGate'
-import { knockoutStageRules, rulesText } from '@/lib/draw'
+import { knockoutRulesText } from '@/lib/draw'
 
 export const metadata: Metadata = {
   title: 'Bracket',
@@ -142,7 +142,7 @@ function DivisionBracket({ bracket }: { bracket: PublicBracket }) {
       <Panel
         titleId={`bracket-${slug}`}
         title="Bracket"
-        aside={`${rulesText(bracket.division.finalsRules)}. Championship: ${rulesText(knockoutStageRules('final', bracket.division.finalsRules)).toLowerCase()}`}
+        aside={`Semi-finals and Battle for 3rd: ${knockoutRulesText('semi', bracket.division.finalsRules).toLowerCase()}. Championship: ${knockoutRulesText('final', bracket.division.finalsRules).toLowerCase()}`}
       >
         <div className="relative overflow-x-auto">
           <div

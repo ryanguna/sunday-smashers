@@ -26,6 +26,7 @@
 import { DEFAULT_SITE_COPY } from '@/lib/site-copy'
 import type { PublicDivisionSummary } from '@/lib/tournament-config'
 import type { StageRulesConfig } from '@/lib/settings'
+import { CHAMPIONSHIP_CHANGE_ENDS_AT, knockoutStageRules } from '@/lib/draw'
 
 export interface HowItWorksStep {
   step: string
@@ -53,7 +54,8 @@ export const DEFAULT_HOW_IT_WORKS: readonly HowItWorksStep[] = [
   {
     step: '3',
     title: 'Semi-finals',
-    description: 'Semis are first to 21 points (no deuce) — winner takes their spot in the final.',
+    description:
+      'Semis are first to 21 points with deuce, capped at 30 — winner takes their spot in the Championship.',
   },
   {
     step: '4',
@@ -99,6 +101,28 @@ export function describeTarget(stages: readonly StageRulesConfig[]): string {
 }
 
 /**
+ * The knockout format in words, from the same rules a published bracket is
+ * stamped with, so the site can never describe a different game from the one
+ * the scoring console enforces.
+ */
+export function knockoutCopy(finals: readonly StageRulesConfig[]): {
+  semi: string
+  final: string
+  finalSentence: string
+} {
+  const first = finals[0]
+  const base = { pointsToWin: first?.pointsToWin ?? 21, deuce: first?.deuce ?? false }
+  const semi = knockoutStageRules('semi', base)
+  const final = knockoutStageRules('final', base)
+  const finalText = `one game, first to ${final.pointsToWin} points with no deuce, changing ends at ${CHAMPIONSHIP_CHANGE_ENDS_AT}`
+  return {
+    semi: `first to ${semi.pointsToWin} points with deuce (two clear points from ${semi.pointsToWin - 1}-all, capped at ${semi.cap})`,
+    final: finalText,
+    finalSentence: `It is ${finalText}.`,
+  }
+}
+
+/**
  * Builds the landing page's "how it works" steps from the published divisions.
  *
  * Returns `DEFAULT_HOW_IT_WORKS` when nothing is published yet.
@@ -122,7 +146,7 @@ export function howItWorksSteps(divisions: readonly PublicDivisionSummary[]): Ho
   // the smallest value decides which steps are honest to show.
   const fewestPlaces = places[0]
   const mostPlaces = places[places.length - 1]
-  const finalsTarget = describeTarget(divisions.map((d) => d.finals))
+  const knockout = knockoutCopy(divisions.map((d) => d.finals))
 
   if (mostPlaces < 2) {
     steps.push({
@@ -147,19 +171,19 @@ export function howItWorksSteps(divisions: readonly PublicDivisionSummary[]): Ho
     steps.push({
       step: '3',
       title: 'Semi-finals',
-      description: `Semis are ${finalsTarget} — winner takes their spot in the final.`,
+      description: `Semis are ${knockout.semi} — winner takes their spot in the Championship.`,
     })
     steps.push({
       step: '4',
       title: 'Battle for 3rd & Championship',
       description:
-        'Semi-final losers play the Battle for 3rd; semi-final winners play the Championship match for the title.',
+        `Semi-final losers play the Battle for 3rd, ${knockout.semi}. Semi-final winners play the Championship: ${knockout.final}.`,
     })
   } else {
     steps.push({
       step: '3',
       title: 'Championship',
-      description: `The qualifiers play off for the title, ${finalsTarget}.`,
+      description: `The qualifiers play off for the title: ${knockout.final}.`,
     })
   }
 
@@ -192,9 +216,7 @@ export function defaultRulesMarkdown(
   const elims = divisions.length
     ? describeTarget(divisions.map((d) => d.elims))
     : 'first to 15 points (no deuce)'
-  const finals = divisions.length
-    ? describeTarget(divisions.map((d) => d.finals))
-    : 'first to 21 points (no deuce)'
+  const format = knockoutCopy(divisions.map((d) => d.finals))
 
   const places = divisions.length ? distinctAscending(divisions.map((d) => d.qualifyingPlaces)) : [4]
   const placesLabel = joinWithOr(places)
@@ -206,16 +228,16 @@ export function defaultRulesMarkdown(
       ? [
           '## Semis & Finals',
           '',
-          `- **Semi-finals**: the top ${placesLabel} ranked pairs qualify. M1 = Rank 1 vs Rank ${mostPlaces}, M2 = Rank 2 vs Rank ${mostPlaces - 1}. Games are ${finals}.`,
-          '- **Battle for 3rd**: the losers of M1 and M2 play off for third place.',
-          '- **Championship**: the winners of M1 and M2 play for the title.',
+          `- **Semi-finals**: the top ${placesLabel} ranked pairs qualify. M1 = Rank 1 vs Rank ${mostPlaces}, M2 = Rank 2 vs Rank ${mostPlaces - 1}. Games are ${format.semi}.`,
+          `- **Battle for 3rd**: the losers of M1 and M2 play off for third place. Games are ${format.semi}.`,
+          `- **Championship**: the winners of M1 and M2 play for the title. ${format.finalSentence}`,
         ]
       : mostPlaces >= 2
         ? [
             '## Finals',
             '',
-            `- The top ${placesLabel} ranked pairs qualify for the knockout stage. Games are ${finals}.`,
-            '- **Championship**: the qualifiers play off for the title.',
+            `- The top ${placesLabel} ranked pairs qualify for the knockout stage.`,
+            `- **Championship**: the qualifiers play off for the title. ${format.finalSentence}`,
           ]
         : [
             '## No knockout stage',

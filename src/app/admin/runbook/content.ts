@@ -437,7 +437,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "b": "Place 8 knockout matches"
           },
-          ". Check the grid: semi-finals on Courts 1 to 4, then everything on Court 1: Women’s Battle for 3rd, Men’s Battle for 3rd, Women’s Championship, Men’s Championship. On Plan A the semi-finals start at 3:15 pm and the last final ends at 5:00 pm. On Plan B they start at 3:45 pm and end at 5:30 pm. The Championship alone has deuce: at 20-all a pair needs a two-point lead, and at 23-all the next point wins. Then press ",
+          ". Check the grid: semi-finals on Courts 1 to 4, then everything on Court 1: Women’s Battle for 3rd, Men’s Battle for 3rd, Women’s Championship, Men’s Championship. On Plan A the semi-finals start at 3:15 pm and the last final ends at 5:00 pm. On Plan B they start at 3:45 pm and end at 5:30 pm. Semi-finals and the Battle for 3rd are first to 21 with deuce: at 20-all a pair needs a two-point lead, and at 29-all the next point wins. The Championship is first to 30 with no deuce, and the pairs change ends at 15. Then press ",
           {
             "b": "Publish"
           },

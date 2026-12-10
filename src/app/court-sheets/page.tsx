@@ -22,7 +22,7 @@ import { detectPlan, MATCH_DAY_PLANS, parsePlanKey, PLAN_KEYS, planStartByMatch,
 
 import { Sponsors } from '@/components/Sponsors'
 import styles from './court-sheets.module.css'
-import { knockoutStageRules, rulesText, type StageRules } from '@/lib/draw'
+import { knockoutRulesText, rulesText, type StageRules } from '@/lib/draw'
 
 export const metadata: Metadata = {
   title: 'Court sheets',
@@ -365,7 +365,7 @@ function BlankKnockoutSlips({ divisions, rules }: { divisions: readonly string[]
                   {slip.division} &middot; {slip.stage}
                 </p>
                 <p className={cn(styles.small, 'mt-1')}>Court: ________ &middot; Time: ________ &middot;{' '}
-                  {rulesText(knockoutStageRules(slip.stage === 'Championship' ? 'final' : 'semi', rules))}
+                  {knockoutRulesText(slip.stage === 'Championship' ? 'final' : 'semi', rules)}
                 </p>
                 <table className="mt-2 w-full border-collapse">
                   <thead className="sr-only">

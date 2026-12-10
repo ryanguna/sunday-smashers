@@ -91,8 +91,9 @@ export default async function AwardsPage() {
               </p>
               <p className="max-w-xl text-sm text-[var(--color-ink-soft)]">
                 A single round robin (first to 21, no deuce) ranks every pair by wins. The top four go
-                to the semis — Rank 1 v Rank 4 and Rank 2 v Rank 3, first to 21. The semi losers play
-                the Battle for 3rd; the winners play the Championship.
+                to the semis — Rank 1 v Rank 4 and Rank 2 v Rank 3, first to 21 with deuce. The semi
+                losers play the Battle for 3rd, also first to 21 with deuce; the winners play the
+                Championship, one game first to 30 with no deuce.
               </p>
               <p className="mt-1 flex flex-wrap items-center justify-center gap-3 text-sm font-bold">
                 <Link

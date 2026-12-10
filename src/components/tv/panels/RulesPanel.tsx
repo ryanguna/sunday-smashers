@@ -8,7 +8,7 @@ const RULES: { icon: typeof RacketIcon; text: string }[] = [
   },
   {
     icon: RacketIcon,
-    text: 'Semi-finals and the Championship / Battle for 3rd are first to 21, no deuce.',
+    text: 'Semi-finals and Battle for 3rd are first to 21 with deuce. The Championship is first to 30, no deuce, change ends at 15.',
   },
   {
     icon: SnowflakeIcon,
