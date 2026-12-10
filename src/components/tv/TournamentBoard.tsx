@@ -147,7 +147,11 @@ function CourtRow({ court }: { court: BoardCourt }) {
 function StandingsScene({ standings }: { standings: readonly BoardStandings[] }) {
   return (
     <div className={cn('grid h-full gap-[calc(1.5*var(--u))]', standings.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
-      {standings.map((division) => (
+      {standings.map((division) => {
+        // Before the first result the order is only the seeding, so shading
+        // four pairs green would tell the hall they are already through.
+        const started = division.rows.some((row) => row.played > 0)
+        return (
         <div key={division.division} className="flex min-h-0 flex-col">
           <PanelTitle aside={`Top ${division.qualifyingPlaces} go through`}>{division.divisionLabel}</PanelTitle>
           <div className={cn('grid grid-cols-[calc(1.8*var(--u))_minmax(0,1fr)_calc(3.6*var(--u))_calc(3*var(--u))_calc(6.9*var(--u))] gap-x-[calc(0.6*var(--u))] pb-[0.6vh] text-[length:calc(0.85*var(--u))] uppercase tracking-wider', DIM)}>
@@ -163,12 +167,13 @@ function StandingsScene({ standings }: { standings: readonly BoardStandings[] })
                 key={row.teamId}
                 className={cn(
                   'grid min-h-0 flex-1 grid-cols-[calc(1.8*var(--u))_minmax(0,1fr)_calc(3.6*var(--u))_calc(3*var(--u))_calc(6.9*var(--u))] items-center gap-x-[calc(0.6*var(--u))] border-t border-[var(--color-line)] text-[length:calc(1.15*var(--u))]',
-                  row.qualifying && 'bg-[var(--color-brand-gold-light)]',
+                  // Green for the pairs going through: the colour people read as "in".
+                  started && row.qualifying && 'bg-[var(--color-success-bg)]',
                   // The line between the last pair through and the first pair out.
-                  row.rank === division.qualifyingPlaces + 1 && 'border-t-2 border-dashed border-t-[var(--color-brand-gold-dark)]'
+                  started && row.rank === division.qualifyingPlaces + 1 && 'border-t-2 border-dashed border-t-[var(--color-success)]'
                 )}
               >
-                <span className={cn('pl-[calc(0.3*var(--u))] font-extrabold tabular-nums', row.qualifying ? ACCENT : DIM)}>
+                <span className={cn('pl-[calc(0.3*var(--u))] font-extrabold tabular-nums', started && row.qualifying ? 'text-[var(--color-success)]' : DIM)}>
                   {row.rank}
                 </span>
                 <span className="flex min-w-0 items-center gap-[calc(0.5*var(--u))]">
@@ -191,7 +196,8 @@ function StandingsScene({ standings }: { standings: readonly BoardStandings[] })
                       className={cn(
                         'flex h-[calc(1.15*var(--u))] w-[calc(1.15*var(--u))] items-center justify-center rounded-[calc(0.25*var(--u))] text-[length:calc(0.75*var(--u))] font-extrabold',
                         result === 'W'
-                          ? 'bg-[var(--color-brand-mint)] text-[var(--color-plum)]'
+                          ? // Solid green: a pale mint chip disappears on a green row.
+                            'bg-[var(--color-success)] text-white'
                           : 'bg-[var(--color-brand-lilac-light)] text-[var(--color-ink-muted)]'
                       )}
                     >
@@ -203,7 +209,8 @@ function StandingsScene({ standings }: { standings: readonly BoardStandings[] })
             ))}
           </ol>
         </div>
-      ))}
+        )
+      })}
     </div>
   )
 }
