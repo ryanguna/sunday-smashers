@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 
 import { Badge, Button } from '@/components/ui'
 import { cn } from '@/lib/cn'
-import { MATCH_DAY_PLANS, PLAN_KEYS, planRoundTimes, type PlanKey } from '@/lib/match-day-plan'
+import { MATCH_DAY_PLANS, PLAN_KEYS, planKnockoutTimes, planRoundTimes, type PlanKey } from '@/lib/match-day-plan'
 import { formatSlotTime } from '@/lib/results-view'
 import { PRACTICE_RESET_WORD, practiceResetAllowed } from '@/lib/practice-reset'
 import { resetForPracticeAction, switchMatchDayPlanAction } from '@/app/admin/schedule/actions'
@@ -121,6 +121,14 @@ export function MatchDayPlanCard({
                   <dt className="text-xs uppercase tracking-wide text-[var(--color-ink-muted)]">Last round ends</dt>
                   <dd className="font-bold">{formatSlotTime(times[times.length - 1]?.endsAt) ?? 'TBC'}</dd>
                 </div>
+                <div>
+                  <dt className="text-xs uppercase tracking-wide text-[var(--color-ink-muted)]">Semi-finals</dt>
+                  <dd className="font-bold">{formatSlotTime(planKnockoutTimes(key, day).get('semi')?.startsAt) ?? 'TBC'}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs uppercase tracking-wide text-[var(--color-ink-muted)]">Last final ends</dt>
+                  <dd className="font-bold">{formatSlotTime(planKnockoutTimes(key, day).get('final_m')?.endsAt) ?? 'TBC'}</dd>
+                </div>
               </dl>
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 {!isActive && (
@@ -152,6 +160,7 @@ export function MatchDayPlanCard({
           <ul className="mt-1 list-disc pl-5">
             <li>The public schedule, the hall TV and court sheets change within about 30 seconds.</li>
             <li>Matches keep their court, officials and any result already entered.</li>
+            <li>The semi-finals, Battle for 3rd and Championships move with it.</li>
             <li>Paper already on the walls will show the old times.</li>
             {resultsRecorded > 0 && (
               <li>

@@ -997,6 +997,22 @@ describe('placeKnockout', () => {
     })
   })
 
+  it('plays the Battle for 3rd one at a time when each division has its own slot', () => {
+    const split: ScheduleSlot[] = [
+      koSlots[1],
+      { id: 'w3rd', index: 3, label: "Women's Battle for 3rd" },
+      { id: 'm3rd', index: 4, label: "Men's Battle for 3rd" },
+      koSlots[3],
+      koSlots[4],
+    ]
+    const result = placeKnockout(all, koCourts, split, {})
+    expect(result.placed).toBe(8)
+    expect(result.placements.w3).toEqual({ courtId: 'c1', slotId: 'w3rd' })
+    expect(result.placements.m3).toEqual({ courtId: 'c1', slotId: 'm3rd' })
+    expect(result.placements.wf).toEqual({ courtId: 'c1', slotId: 'wfinal' })
+    expect(result.placements.mf).toEqual({ courtId: 'c1', slotId: 'mfinal' })
+  })
+
   it('leaves placed matches alone and works around them', () => {
     const start: PlacementMap = { ms1: { courtId: 'c3', slotId: 'semi' }, rr1: { courtId: 'c1', slotId: 'rr' } }
     const result = placeKnockout(all, koCourts, koSlots, start)

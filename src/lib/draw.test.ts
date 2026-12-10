@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { knockoutStageRules as knockoutStageRulesFn, rulesText as rulesTextFn, type StageRules as Rules } from './draw'
 import {
   DEFAULT_ELIMS_RULES,
   DEFAULT_FINALS_RULES,
@@ -614,5 +615,25 @@ describe('retirements count towards the standings', () => {
     expect(() =>
       matchWinner({ teamA: 'a', teamB: 'b', pointsA: 7, pointsB: 13, winner: 'c' }),
     ).toThrow(/not a participant/)
+  })
+})
+
+describe('knockout scoring', () => {
+  const finals: Rules = { pointsToWin: 21, deuce: false }
+
+  it('plays only the Championship with deuce, capped three points on', () => {
+    expect(knockoutStageRulesFn('semi', finals)).toEqual(finals)
+    expect(knockoutStageRulesFn('third_place', finals)).toEqual(finals)
+    expect(knockoutStageRulesFn('final', finals)).toEqual({ pointsToWin: 21, deuce: true, cap: 24 })
+  })
+
+  it('leaves a division alone when Settings already gives its knockout deuce', () => {
+    const own: Rules = { pointsToWin: 21, deuce: true, cap: 30 }
+    expect(knockoutStageRulesFn('final', own)).toEqual(own)
+  })
+
+  it('describes the rules in words', () => {
+    expect(rulesTextFn(finals)).toBe('First to 21, no deuce')
+    expect(rulesTextFn({ pointsToWin: 21, deuce: true, cap: 24 })).toBe('First to 21, deuce at 20-all, capped at 24')
   })
 })

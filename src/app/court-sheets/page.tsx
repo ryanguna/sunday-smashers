@@ -21,6 +21,7 @@ import { pairNameByPlayer, summariseOfficials } from '@/lib/court-sheets'
 import { detectPlan, MATCH_DAY_PLANS, parsePlanKey, PLAN_KEYS, planStartByMatch, type PlanKey } from '@/lib/match-day-plan'
 
 import styles from './court-sheets.module.css'
+import { knockoutStageRules, rulesText, type StageRules } from '@/lib/draw'
 
 export const metadata: Metadata = {
   title: 'Court sheets',
@@ -58,7 +59,7 @@ function players(team: PublicTeam | null): string {
 }
 
 function rulesLabel(match: PublicMatch): string {
-  return `First to ${match.pointsToWin}${match.deuce ? '' : ', no deuce'}`
+  return rulesText(match)
 }
 
 /**
@@ -323,6 +324,16 @@ function ResultSlip({
   )
 }
 
+/**
+ * The rules printed on the blank slips: a semi-final's if one is published,
+ * otherwise the round robin's, which the knockout shares unless Settings
+ * says otherwise.
+ */
+function knockoutRules(matches: readonly PublicMatch[]): StageRules {
+  const sample = matches.find((m) => m.stage === 'semi' || m.stage === 'third_place') ?? matches.find((m) => m.stage === 'elims')
+  return sample ? { pointsToWin: sample.pointsToWin, deuce: sample.deuce, cap: sample.cap ?? undefined } : { pointsToWin: 21, deuce: false }
+}
+
 const KNOCKOUT_SLIPS = ['Semi-final 1', 'Semi-final 2', 'Battle for 3rd', 'Championship'] as const
 
 /**
@@ -332,7 +343,7 @@ const KNOCKOUT_SLIPS = ['Semi-final 1', 'Semi-final 2', 'Battle for 3rd', 'Champ
  * may be no printer at the hall. These print ahead of the day and are filled
  * in by hand.
  */
-function BlankKnockoutSlips({ divisions, rules }: { divisions: readonly string[]; rules: string }) {
+function BlankKnockoutSlips({ divisions, rules }: { divisions: readonly string[]; rules: StageRules }) {
   const slips = divisions.flatMap((division) => KNOCKOUT_SLIPS.map((stage) => ({ division, stage })))
   const pages: (typeof slips)[] = []
   for (let i = 0; i < slips.length; i += 8) pages.push(slips.slice(i, i + 8))
@@ -346,7 +357,9 @@ function BlankKnockoutSlips({ divisions, rules }: { divisions: readonly string[]
                 <p className="text-base font-extrabold">
                   {slip.division} &middot; {slip.stage}
                 </p>
-                <p className={cn(styles.small, 'mt-1')}>Court: ________ &middot; Time: ________ &middot; {rules}</p>
+                <p className={cn(styles.small, 'mt-1')}>Court: ________ &middot; Time: ________ &middot;{' '}
+                  {rulesText(knockoutStageRules(slip.stage === 'Championship' ? 'final' : 'semi', rules))}
+                </p>
                 <table className="mt-2 w-full border-collapse">
                   <thead className="sr-only">
                     <tr>
@@ -555,7 +568,7 @@ export default async function CourtSheetsPage({
         <div className={styles.doc}>
           <BlankKnockoutSlips
             divisions={divisions.map((d) => d.name)}
-            rules={rulesLabel(matches.find((m) => m.stage !== 'elims') ?? matches[matches.length - 1] ?? { pointsToWin: 21, deuce: false } as PublicMatch)}
+            rules={knockoutRules(matches)}
           />
         </div>
       ) : groups.length === 0 ? (

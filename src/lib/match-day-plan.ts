@@ -19,6 +19,8 @@ export interface MatchDayPlan {
   firstStart: string
   /** Minutes from one round's start to the next. */
   roundMinutes: number
+  /** Wall-clock start of the semi-finals, 24-hour "HH:MM". */
+  knockoutStart: string
   blurb: string
 }
 
@@ -28,6 +30,7 @@ export const MATCH_DAY_PLANS: Record<PlanKey, MatchDayPlan> = {
     label: 'Plan A',
     firstStart: '11:50',
     roundMinutes: 10,
+    knockoutStart: '15:15',
     blurb: 'The published timetable. Ten-minute rounds.',
   },
   B: {
@@ -35,6 +38,7 @@ export const MATCH_DAY_PLANS: Record<PlanKey, MatchDayPlan> = {
     label: 'Plan B',
     firstStart: '11:30',
     roundMinutes: 13,
+    knockoutStart: '15:45',
     blurb: 'Starts 20 minutes earlier and gives every round 13 minutes.',
   },
 }
@@ -151,6 +155,56 @@ export function planStartByMatch(
     roundRobin.map((m) => [
       m.id,
       times[roundOf.get(new Date(m.slotStartsAt as string).getTime()) as number].startsAt,
+    ]),
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Knockout program
+// ---------------------------------------------------------------------------
+
+export type KnockoutSlotKey = 'semi' | 'third_w' | 'third_m' | 'final_w' | 'final_m'
+
+/**
+ * The committee's knockout running order, in minutes after the semi-finals
+ * start. The same on both plans: only the start moves. Semi-finals play on
+ * four courts at once. Everything after is one match at a time on one court,
+ * Women's before Men's.
+ */
+export const KNOCKOUT_PROGRAM: readonly { key: KnockoutSlotKey; label: string; offset: number; minutes: number }[] = [
+  { key: 'semi', label: 'Semi-finals', offset: 0, minutes: 15 },
+  { key: 'third_w', label: "Women's Battle for 3rd", offset: 15, minutes: 15 },
+  { key: 'third_m', label: "Men's Battle for 3rd", offset: 30, minutes: 15 },
+  { key: 'final_w', label: "Women's Championship", offset: 45, minutes: 30 },
+  { key: 'final_m', label: "Men's Championship", offset: 75, minutes: 30 },
+]
+
+/**
+ * Which part of the knockout program a time slot is, read from its name.
+ * `null` for a round-robin slot or anything else.
+ */
+export function knockoutSlotKey(label: string | null | undefined): KnockoutSlotKey | null {
+  if (!label) return null
+  const womens = /women|ladies/i.test(label)
+  const named = womens || /men/i.test(label)
+  if (/semi/i.test(label)) return 'semi'
+  if (/3rd|third/i.test(label)) return named ? (womens ? 'third_w' : 'third_m') : null
+  if (/championship|final/i.test(label)) return named ? (womens ? 'final_w' : 'final_m') : null
+  return null
+}
+
+/** Start and end of each knockout slot under a plan, keyed by slot. */
+export function planKnockoutTimes(plan: PlanKey, day: string): Map<KnockoutSlotKey, RoundTime> {
+  const date = hallDate(day)
+  if (!date) return new Map()
+  const first = hallInstant(date, MATCH_DAY_PLANS[plan].knockoutStart)
+  return new Map(
+    KNOCKOUT_PROGRAM.map((part) => [
+      part.key,
+      {
+        startsAt: new Date(first + part.offset * 60_000).toISOString(),
+        endsAt: new Date(first + (part.offset + part.minutes) * 60_000).toISOString(),
+      },
     ]),
   )
 }

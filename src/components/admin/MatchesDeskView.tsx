@@ -6,6 +6,7 @@ import { cn } from '@/lib/cn'
 import { MATCH_STATUS_LABELS, isDecidedStatus, type AdminMatchRow, type MatchResultPatch } from '@/lib/match-admin'
 import { currentRoundIndex, deskRounds, missingSlips, parseScore, quickResult, type DeskRound } from '@/lib/match-desk'
 import { STAGE_LABELS, type ScheduleSlot } from '@/lib/schedule-admin'
+import { rulesText } from '@/lib/draw'
 
 /**
  * The front desk's screen: one round, every court, no scrolling.
@@ -164,7 +165,7 @@ function CourtCard({
         ) : preview ? (
           <p className="text-[var(--color-warn)]">{preview.errors.join(' ')}</p>
         ) : (
-          <p className="text-[var(--color-ink-muted)]">First to {row.pointsToWin}{row.deuce ? '' : ', no deuce'}.</p>
+          <p className="text-[var(--color-ink-muted)]">{rulesText(row)}.</p>
         )}
       </div>
 
