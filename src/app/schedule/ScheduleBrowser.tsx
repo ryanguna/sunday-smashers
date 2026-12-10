@@ -18,6 +18,7 @@ import {
   type SlotGroup,
 } from '@/lib/results-view'
 import { MyDayView, PairsView, ScheduleGridView } from './ScheduleViews'
+import { Sponsors } from '@/components/Sponsors'
 import styles from './schedule-print.module.css'
 
 interface ScheduleBrowserProps {
@@ -294,6 +295,9 @@ export function ScheduleBrowser({ matches, divisions }: ScheduleBrowserProps) {
         </div>
       </div>
 
+      <div className={styles.printOnly}>
+        <Sponsors variant="print" className="mb-2" />
+      </div>
       <p className={styles.printOnly}>
         <span className="text-lg font-extrabold">Match schedule</span>
         {division !== 'all' && divisionNames[division] ? ` \u00b7 ${divisionNames[division]}` : ''}

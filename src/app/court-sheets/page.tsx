@@ -20,6 +20,7 @@ import { cn } from '@/lib/cn'
 import { pairNameByPlayer, summariseOfficials } from '@/lib/court-sheets'
 import { detectPlan, MATCH_DAY_PLANS, parsePlanKey, PLAN_KEYS, planStartByMatch, type PlanKey } from '@/lib/match-day-plan'
 
+import { Sponsors } from '@/components/Sponsors'
 import styles from './court-sheets.module.css'
 import { knockoutStageRules, rulesText, type StageRules } from '@/lib/draw'
 
@@ -238,9 +239,15 @@ function CourtSheet({
           ))}
         </tbody>
       </table>
-      <p className={cn(styles.small, 'mt-1')}>
-        {group.matches[0] ? rulesLabel(group.matches[0]) : ''}. A pair that is late or does not show forfeits.
-      </p>
+      {/* The sponsors share the footnote's line. A wall copy's 19 rows fill
+          the page, so a strip of its own would push the last row onto a
+          second sheet. */}
+      <div className="mt-1 flex items-center justify-between gap-3">
+        <p className={styles.small}>
+          {group.matches[0] ? rulesLabel(group.matches[0]) : ''}. A pair that is late or does not show forfeits.
+        </p>
+        <Sponsors variant="print" logoHeightMm={6} className="shrink-0" />
+      </div>
     </section>
   )
 }

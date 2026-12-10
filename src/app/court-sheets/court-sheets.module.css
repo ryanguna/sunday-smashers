@@ -190,13 +190,14 @@
     line-height: 1.2;
   }
 
-  /* 19 rows at 12.5mm still leave room for the heading on one A4 page. */
+  /* 19 rows at 12.3mm still leave room for the heading and the sponsors'
+     line on one A4 page. */
   .wall .table {
     font-size: 12.5pt;
   }
 
   .wall .table td {
-    height: 12.5mm;
+    height: 12.3mm;
   }
 
   .wall .table th {
