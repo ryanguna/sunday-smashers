@@ -7,7 +7,8 @@ import { Badge, Button } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { MATCH_DAY_PLANS, PLAN_KEYS, planRoundTimes, type PlanKey } from '@/lib/match-day-plan'
 import { formatSlotTime } from '@/lib/results-view'
-import { switchMatchDayPlanAction } from '@/app/admin/schedule/actions'
+import { PRACTICE_RESET_WORD, practiceResetAllowed } from '@/lib/practice-reset'
+import { resetForPracticeAction, switchMatchDayPlanAction } from '@/app/admin/schedule/actions'
 
 /**
  * The Plan A / Plan B switch.
@@ -37,6 +38,22 @@ export function MatchDayPlanCard({
   // switch, and a card still marking the old plan as in use reads as a failure.
   const [switchedTo, setSwitchedTo] = useState<PlanKey | null>(null)
   const current = switchedTo ?? active
+
+  const [resetPlan, setResetPlan] = useState<PlanKey>('A')
+  const [resetWord, setResetWord] = useState('')
+  const canReset = practiceResetAllowed(day)
+
+  function reset() {
+    startTransition(async () => {
+      const outcome = await resetForPracticeAction(resetPlan, resetWord)
+      setResult(outcome)
+      if (outcome.ok) {
+        setResetWord('')
+        setSwitchedTo(resetPlan)
+        router.refresh()
+      }
+    })
+  }
 
   function confirm(plan: PlanKey) {
     startTransition(async () => {
@@ -153,6 +170,63 @@ export function MatchDayPlanCard({
           </div>
         </div>
       )}
+
+      <details className="mt-3 rounded-[var(--radius-md)] border border-[var(--color-line)] px-3 py-2 text-sm">
+        <summary className="cursor-pointer font-bold text-[var(--color-plum)]">Practice reset: start a rehearsal again</summary>
+        {canReset ? (
+          <div className="mt-2 flex flex-col gap-2">
+            <p className="text-[var(--color-ink-soft)]">
+              For rehearsals before the day. It clears every result, removes the knockout matches and the
+              placings, and puts the round robin on the plan you pick. The line-up, courts, times and officials
+              stay as they are. A match you moved by hand stays where you moved it. This cannot be undone, and it
+              switches itself off on tournament day.
+            </p>
+            {resultsRecorded > 0 && (
+              <p className="font-semibold text-[var(--color-warn)]">
+                {resultsRecorded} round-robin {resultsRecorded === 1 ? 'result' : 'results'} will be cleared.
+              </p>
+            )}
+            <fieldset className="flex flex-wrap items-center gap-3">
+              <legend className="sr-only">Plan to reset to</legend>
+              {PLAN_KEYS.map((key) => (
+                <label key={key} className="flex items-center gap-1.5 font-semibold">
+                  <input
+                    type="radio"
+                    name="practice-reset-plan"
+                    checked={resetPlan === key}
+                    onChange={() => setResetPlan(key)}
+                  />
+                  Reset to {MATCH_DAY_PLANS[key].label}
+                </label>
+              ))}
+            </fieldset>
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="flex flex-col gap-1 font-semibold">
+                Type {PRACTICE_RESET_WORD} to confirm
+                <input
+                  value={resetWord}
+                  onChange={(e) => setResetWord(e.target.value)}
+                  autoComplete="off"
+                  className="w-40 rounded-[var(--radius-sm)] border border-[var(--color-brand-lilac)] bg-white px-2 py-1.5 font-mono"
+                />
+              </label>
+              <Button
+                size="sm"
+                variant="danger"
+                loading={pending}
+                disabled={pending || resetWord.trim() !== PRACTICE_RESET_WORD}
+                onClick={reset}
+              >
+                Clear results and reset to {MATCH_DAY_PLANS[resetPlan].label}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <p className="mt-2 text-[var(--color-ink-soft)]">
+            Switched off. From tournament day onwards results are real, so this cannot be used.
+          </p>
+        )}
+      </details>
 
       {result && (
         <p
