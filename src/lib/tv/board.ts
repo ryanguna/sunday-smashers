@@ -13,6 +13,7 @@ import {
   type PublicMatch,
   type PublicTeam,
 } from '@/lib/public-data'
+import { detectPlan, planKnockoutTimes } from '@/lib/match-day-plan'
 import { formatSlotTime } from '@/lib/results-view'
 
 export interface BoardCourtMatch {
@@ -102,9 +103,20 @@ export interface BoardKnockout {
   confirmed: boolean
   matches: BoardKnockoutMatch[]
   champion: string | null
+  /** Final placings, each known as soon as its match has a result. */
+  placings: BoardPlacings
   /** The pair just outside the qualifying places, while it is still a projection. */
   firstOut: string | null
 }
+
+export interface BoardPlacings {
+  champion: string | null
+  runnerUp: string | null
+  third: string | null
+  fourth: string | null
+}
+
+const NO_PLACINGS: BoardPlacings = { champion: null, runnerUp: null, third: null, fourth: null }
 
 export type BoardPhase = 'before' | 'round_robin' | 'knockout' | 'finished'
 
@@ -115,6 +127,12 @@ export interface TvBoard {
   roundTime: string | null
   progress: { played: number; total: number }
   courts: BoardCourt[]
+  /**
+   * What to say in the court panel when no court has a match to show: while
+   * the brackets are being published, and once the day is over. Null while
+   * any court still has a match.
+   */
+  courtsNote: { title: string; detail: string } | null
   results: BoardResult[]
   standings: BoardStandings[]
   records: BoardRecord[]
@@ -420,6 +438,12 @@ function buildKnockout(
           confirmed: true,
           matches,
           champion: bracket.placings.champion?.name ?? null,
+          placings: {
+            champion: bracket.placings.champion?.name ?? null,
+            runnerUp: bracket.placings.runnerUp?.name ?? null,
+            third: bracket.placings.third?.name ?? null,
+            fourth: bracket.placings.fourth?.name ?? null,
+          },
           firstOut: null,
         },
       ]
@@ -458,10 +482,52 @@ function buildKnockout(
         confirmed: false,
         matches,
         champion: null,
+        placings: NO_PLACINGS,
         firstOut: at(places + 1) ?? null,
       },
     ]
   })
+}
+
+/**
+ * When the semi-finals start under the plan the round robin is on. Worked out
+ * from the round-robin times, because the knockout matches do not exist until
+ * the brackets are published. Null when the times match neither plan.
+ */
+function semiFinalTime(elims: readonly PublicMatch[]): string | null {
+  const starts = [...new Set(elims.map((m) => m.slotStartsAt).filter((s): s is string => Boolean(s)))].sort(
+    (a, b) => new Date(a).getTime() - new Date(b).getTime(),
+  )
+  const plan = detectPlan(starts)
+  if (!plan) return null
+  const semi = planKnockoutTimes(plan, starts[0]).get('semi')
+  return semi ? formatSlotTime(semi.startsAt) : null
+}
+
+function buildCourtsNote(
+  phase: BoardPhase,
+  courts: readonly BoardCourt[],
+  matches: readonly PublicMatch[],
+  elims: readonly PublicMatch[],
+): TvBoard['courtsNote'] {
+  if (phase !== 'knockout' && phase !== 'finished') return null
+  if (courts.some((court) => court.current)) return null
+  if (phase === 'finished') {
+    return { title: 'All matches are finished', detail: 'Thank you for playing. Please stay for the awarding.' }
+  }
+  const knockoutMatches = matches.filter((m) => m.stage !== 'elims')
+  const waiting = knockoutMatches.filter((m) => !isMatchDecided(m.status))
+  if (waiting.length > 0) {
+    // Published, but not yet given a court.
+    return { title: 'The knockout draw is out', detail: 'Courts are being allocated. Listen for your call.' }
+  }
+  const time = knockoutMatches.length === 0 ? semiFinalTime(elims) : null
+  return {
+    title: 'Round robin complete',
+    detail: time
+      ? `Semi-finals start at ${time}. The top 4 pairs in each division, please stay close.`
+      : 'The semi-finals are next. The top 4 pairs in each division, please stay close.',
+  }
 }
 
 export function buildTvBoard({ matches, standings, brackets, resultLimit = 12 }: BuildBoardInput): TvBoard {
@@ -504,12 +570,16 @@ export function buildTvBoard({ matches, standings, brackets, resultLimit = 12 }:
           ? 'Round robin complete'
           : 'Schedule to come'
 
+  const courts = buildCourts(matches, divisionLabels)
+  const courtsNote = buildCourtsNote(phase, courts, matches, elims)
+
   return {
     phase,
     roundLabel,
     roundTime: phase === 'finished' || !upcoming ? null : formatSlotTime(upcoming.slotStartsAt),
     progress: { played: decided.length, total: matches.length },
-    courts: buildCourts(matches, divisionLabels),
+    courts,
+    courtsNote,
     results: buildResults(decided, divisionLabels, resultLimit),
     standings: boardStandings,
     records: buildRecords(decidedElims, boardStandings, standings),

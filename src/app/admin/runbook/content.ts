@@ -346,7 +346,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "b": "Knockout bracket"
           },
-          " joins once a division has its first result. A slide with nothing to show is skipped. With all five, the loop takes 75 seconds."
+          " joins once a division has its first result. A slide with nothing to show is skipped. With all five, the loop takes 75 seconds. The sponsors' logos also stay along the bottom of the screen all day."
         ]
       },
       {
@@ -366,7 +366,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "b": "Round robin complete"
           },
-          " and the bracket slide moves to the front of the loop. The courts say no more matches until the 8 knockout matches are published and placed."
+          " and the bracket slide moves to the front of the loop. The court panel says when the semi-finals start, until the 8 knockout matches are published and placed."
         ]
       },
       {
@@ -384,7 +384,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "b": "Championship"
           },
-          ". Each court names its match, for example Women's Doubles, Semi-final 1. The bracket shows court, time and scores, with winners in green. A gold Champions banner appears when a Championship result is entered. When both divisions have a champion the top says ",
+          ". Only the courts still in use are listed, in larger text, and each names its match, for example Women's Doubles, Semi-final 1. The bracket shows court, time and scores, with winners in green. When a Championship result is entered, a gold Champions banner appears and a Final placings slide joins the loop. When both divisions have a champion that slide leads the loop and the top says ",
           {
             "b": "Tournament complete"
           },
@@ -488,7 +488,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
     "title": "After the last round: finals",
     "who": "System admin, with the director",
     "intro": [
-      "All 110 results must be in first. Check the desk copies for blank rows. Knockout times are the same on Plan A and Plan B."
+      "All 110 results must be in first. Check the desk copies for blank rows. Knockout times follow the plan. On Plan B the semi-finals start at 3:45 pm."
     ],
     "steps": [
       {

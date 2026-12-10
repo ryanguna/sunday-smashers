@@ -39,7 +39,7 @@ const REFRESH_MS = 20_000
 /** How long each scene stays up. */
 const SCENE_MS = 15_000
 
-export type SceneKey = 'standings' | 'results' | 'records' | 'knockout' | 'sponsors'
+export type SceneKey = 'standings' | 'results' | 'records' | 'knockout' | 'podium' | 'sponsors'
 
 export interface TournamentBoardProps {
   board: TvBoard
@@ -81,16 +81,30 @@ function PanelTitle({ children, aside }: { children: ReactNode; aside?: ReactNod
   )
 }
 
+/**
+ * "Winner of Semi-final 1" is too long for a bracket box or a court row on the
+ * hall screen, so a placeholder is cut to "Winner SF1". Pair names pass through.
+ */
+function shortSource(name: string): string {
+  return name.replace(/^(Winner|Loser) of (?:Semi-final |M)(\d)$/i, '$1 SF$2')
+}
+
 function Fixture({ match }: { match: BoardCourtMatch }) {
   return (
     <>
-      {match.teamA} <span className="font-normal text-[var(--color-ink-muted)]">v</span> {match.teamB}
+      {shortSource(match.teamA)} <span className="font-normal text-[var(--color-ink-muted)]">v</span> {shortSource(match.teamB)}
     </>
   )
 }
 
-function CourtRow({ court }: { court: BoardCourt }) {
+/**
+ * `large` is for the knockout, when only the courts still in use are listed:
+ * with four rows or fewer there is room for bigger text.
+ */
+function CourtRow({ court, large = false }: { court: BoardCourt; large?: boolean }) {
   const { current, next } = court
+  const nameSize = large ? 'text-[length:calc(1.6*var(--u))]' : 'text-[length:calc(1.3*var(--u))]'
+  const metaSize = large ? 'text-[length:calc(1.05*var(--u))]' : 'text-[length:calc(0.9*var(--u))]'
   return (
     <li className={cn('flex min-h-0 flex-1 items-center gap-[calc(1*var(--u))] overflow-hidden border-t py-[0.5vh] first:border-t-0', RULE)}>
       <span
@@ -110,11 +124,11 @@ function CourtRow({ court }: { court: BoardCourt }) {
             {/* Three short lines, each on one row and cut with an ellipsis
                 rather than wrapped, so a long pair name can never push into
                 the court below. */}
-            <p className="truncate text-[length:calc(1.3*var(--u))] font-bold leading-[1.2]">{current.teamA}</p>
-            <p className="truncate text-[length:calc(1.3*var(--u))] font-bold leading-[1.2]">
-              <span className={cn('font-normal', DIM)}>v</span> {current.teamB}
+            <p className={cn('truncate font-bold leading-[1.2]', nameSize)}>{shortSource(current.teamA)}</p>
+            <p className={cn('truncate font-bold leading-[1.2]', nameSize)}>
+              <span className={cn('font-normal', DIM)}>v</span> {shortSource(current.teamB)}
             </p>
-            <p className={cn('truncate text-[length:calc(0.9*var(--u))] leading-[1.35]', DIM)}>
+            <p className={cn('truncate leading-[1.35]', metaSize, DIM)}>
               {current.stageLabel && (
                 <>
                   <span className={cn('font-bold', ACCENT)}>{current.stageLabel}</span> &middot;{' '}
@@ -128,7 +142,9 @@ function CourtRow({ court }: { court: BoardCourt }) {
               {current.umpire && <> &middot; Umpire: {current.umpire}</>}
             </p>
             {next && (
-              <p className="truncate text-[length:calc(0.9*var(--u))] leading-[1.35] text-[var(--color-ink-soft)]">
+              // With room to spare in the knockout, the next match may take two
+              // lines: its stage name alone nearly fills one.
+              <p className={cn('leading-[1.35] text-[var(--color-ink-soft)]', large ? 'line-clamp-2' : 'truncate', metaSize)}>
                 <span className={cn('font-bold uppercase tracking-wide', ACCENT)}>Next</span>{' '}
                 {next.time && <>{next.time} </>}
                 {next.stageLabel && <>{next.stageLabel} &middot; </>}
@@ -265,11 +281,6 @@ function RecordsScene({ records }: { records: readonly BoardRecord[] }) {
   )
 }
 
-/** "Winner of Semi-final 1" is too long for a bracket box on the hall screen. */
-function shortSource(name: string): string {
-  return name.replace(/^(Winner|Loser) of (?:Semi-final |M)(\d)$/i, '$1 SF$2')
-}
-
 function BracketMatch({ match, final = false }: { match: BoardKnockoutMatch; final?: boolean }) {
   const where = [match.court, match.time].filter(Boolean).join(' · ')
   return (
@@ -381,6 +392,69 @@ function KnockoutScene({ knockout }: { knockout: readonly BoardKnockout[] }) {
   )
 }
 
+const PODIUM_PLACES = [
+  { key: 'runnerUp', title: 'Runner-up', place: '2', height: 'h-[62%]' },
+  { key: 'champion', title: 'Champions', place: '1', height: 'h-[82%]' },
+  { key: 'third', title: 'Third place', place: '3', height: 'h-[46%]' },
+] as const
+
+/**
+ * The final placings as a podium, one per division. It joins the loop when the
+ * first Championship has a result and leads it once both are known, so it is
+ * the backdrop for the awarding.
+ */
+function PodiumScene({ knockout }: { knockout: readonly BoardKnockout[] }) {
+  return (
+    <div className="flex h-full flex-col">
+      <PanelTitle aside="Congratulations to every pair">Final placings</PanelTitle>
+      <div className={cn('grid min-h-0 flex-1 gap-[calc(1.5*var(--u))]', knockout.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
+        {knockout.map((division) => (
+          <div key={division.division} className="flex min-h-0 flex-col gap-[1vh]">
+            <p className="text-[length:calc(1.3*var(--u))] font-bold">{division.divisionLabel}</p>
+            <ol className="grid min-h-0 flex-1 grid-cols-3 items-end gap-[calc(0.6*var(--u))]">
+              {PODIUM_PLACES.map((spot) => {
+                const pair = division.placings[spot.key]
+                const first = spot.key === 'champion'
+                return (
+                  <li key={spot.key} className="flex h-full min-h-0 flex-col justify-end">
+                    <p
+                      className={cn(
+                        'px-[calc(0.3*var(--u))] pb-[0.8vh] text-center font-[family-name:var(--font-heading)] font-extrabold leading-tight',
+                        first ? 'text-[length:calc(1.7*var(--u))]' : 'text-[length:calc(1.35*var(--u))]',
+                        !pair && DIM,
+                      )}
+                    >
+                      {pair ?? 'To be decided'}
+                    </p>
+                    <div
+                      className={cn(
+                        'flex flex-col items-center justify-start gap-[0.6vh] rounded-t-[calc(0.8*var(--u))] pt-[1.4vh]',
+                        spot.height,
+                        first
+                          ? 'bg-[var(--color-brand-gold)] text-[var(--color-plum)]'
+                          : 'bg-[var(--color-brand-lilac-light)] text-[var(--color-ink)]',
+                      )}
+                    >
+                      {first && <TrophyIcon className="h-[calc(2.4*var(--u))] w-[calc(2.4*var(--u))]" aria-hidden="true" />}
+                      <span className="font-[family-name:var(--font-heading)] text-[length:calc(3*var(--u))] font-extrabold leading-none">
+                        {spot.place}
+                      </span>
+                      <span className="text-[length:calc(1*var(--u))] font-bold uppercase tracking-wider">{spot.title}</span>
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
+            <p className={cn('shrink-0 text-[length:calc(1.1*var(--u))]', DIM)}>
+              Fourth place: <span className="font-bold text-[var(--color-ink)]">{division.placings.fourth ?? 'To be decided'}</span>
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function SponsorsScene() {
   return (
     <div className="flex h-full flex-col">
@@ -417,10 +491,16 @@ export function TournamentBoard({ board, dateLabel, fixedScene = null }: Tournam
       else list.push('knockout')
     }
     if (board.records.length > 0) list.push('records')
+    // The podium joins when the first Championship has a result, and leads
+    // once the day is over.
+    if (board.knockout.some((division) => division.champion)) {
+      if (board.phase === 'finished') list.unshift('podium')
+      else list.push('podium')
+    }
     // Always in the rotation, so the sponsors are on the hall screen all day.
     list.push('sponsors')
     return list
-  }, [board.results.length, board.knockout.length, board.records.length, board.phase])
+  }, [board.results.length, board.knockout, board.records.length, board.phase])
 
   const [index, setIndex] = useState(0)
   useEffect(() => {
@@ -431,6 +511,12 @@ export function TournamentBoard({ board, dateLabel, fixedScene = null }: Tournam
   const scene = fixedScene && scenes.includes(fixedScene) ? fixedScene : scenes[index % scenes.length]
 
   const { played, total } = board.progress
+
+  // In the knockout most courts have finished for the day. Six rows of "No
+  // more matches" bury the ones still in use, so only those are listed.
+  const knockoutPhase = board.phase === 'knockout' || board.phase === 'finished'
+  const courts = knockoutPhase ? board.courts.filter((court) => court.current) : board.courts
+  const largeCourts = knockoutPhase && courts.length <= 4
   const percent = total > 0 ? Math.round((played / total) * 100) : 0
 
   return (
@@ -486,14 +572,28 @@ export function TournamentBoard({ board, dateLabel, fixedScene = null }: Tournam
       <div className="grid min-h-0 grid-cols-[33%_minmax(0,1fr)] gap-[calc(1.5*var(--u))]">
         <section aria-label="Courts" className={cn(PANEL, 'flex min-h-0 flex-col px-[calc(1.2*var(--u))] py-[1.4vh]')}>
           <PanelTitle aside="From results handed in">On court</PanelTitle>
-          {board.courts.length === 0 ? (
+          {board.courtsNote ? (
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[1.2vh] text-center">
+              <p className="font-[family-name:var(--font-heading)] text-[length:calc(2*var(--u))] font-extrabold leading-tight">
+                {board.courtsNote.title}
+              </p>
+              <p className="text-[length:calc(1.3*var(--u))] leading-snug text-[var(--color-ink-soft)]">{board.courtsNote.detail}</p>
+            </div>
+          ) : board.courts.length === 0 ? (
             <p className={cn('text-[length:calc(1.2*var(--u))]', DIM)}>Courts appear here once the schedule is published.</p>
           ) : (
-            <ul className="flex min-h-0 flex-1 flex-col">
-              {board.courts.map((court) => (
-                <CourtRow key={court.court} court={court} />
-              ))}
-            </ul>
+            <>
+              <ul className={cn('flex min-h-0 flex-col', largeCourts ? 'max-h-full' : 'flex-1')} style={largeCourts ? { flexBasis: `${courts.length * 22}%` } : undefined}>
+                {courts.map((court) => (
+                  <CourtRow key={court.court} court={court} large={largeCourts} />
+                ))}
+              </ul>
+              {knockoutPhase && courts.length < board.courts.length && (
+                <p className={cn('mt-auto pt-[1vh] text-[length:calc(0.95*var(--u))]', DIM)}>
+                  The other courts have finished for the day.
+                </p>
+              )}
+            </>
           )}
         </section>
 
@@ -503,6 +603,7 @@ export function TournamentBoard({ board, dateLabel, fixedScene = null }: Tournam
             {scene === 'results' && <ResultsScene results={board.results} />}
             {scene === 'records' && <RecordsScene records={board.records} />}
             {scene === 'knockout' && <KnockoutScene knockout={board.knockout} />}
+            {scene === 'podium' && <PodiumScene knockout={board.knockout} />}
             {scene === 'sponsors' && <SponsorsScene />}
           </div>
         </section>
@@ -510,12 +611,16 @@ export function TournamentBoard({ board, dateLabel, fixedScene = null }: Tournam
 
       <footer className="flex items-center gap-[calc(2*var(--u))] text-[length:calc(1.05*var(--u))]">
         <p className="min-w-0 flex-1 truncate text-[var(--color-ink-soft)]">
-          <span className={cn('font-bold uppercase tracking-wide', ACCENT)}>Umpires</span> Collect your result slip before the
-          match. Hand it to the reception desk straight after.
+          {/* Kept short: the sponsor strip shares this row. */}
+          <span className={cn('font-bold uppercase tracking-wide', ACCENT)}>Umpires</span> Collect your slip before the match. Hand it to
+          the desk after.
         </p>
         <p className={cn('flex shrink-0 items-center gap-[calc(0.4*var(--u))]', DIM)}>
           <SparkleIcon className="h-[calc(1*var(--u))] w-[calc(1*var(--u))] text-[var(--color-brand-pink-dark)]" aria-hidden="true" /> 3 or more wins in a row
         </p>
+        {/* On screen all day, whatever slide is up. The sponsors slide still
+            takes its turn in the loop. */}
+        <Sponsors variant="strip" className="shrink-0" />
         <div className="flex shrink-0 gap-[calc(0.4*var(--u))]" aria-hidden="true">
           {scenes.map((key) => (
             <span
