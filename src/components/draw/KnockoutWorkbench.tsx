@@ -17,6 +17,7 @@ import {
   computeStandings,
   finalPlacings,
   generateKnockout,
+  knockoutStageRules,
   qualifiers,
   type KnockoutFixture,
   type PlayedMatch,
@@ -197,9 +198,9 @@ export function KnockoutWorkbench({
           tone="gold"
         />
         <DrawStat
-          label="Semis & finals"
-          value={`${division.finalsRules.pointsToWin} pts`}
-          hint={division.finalsRules.deuce ? 'Deuce enabled' : 'No deuce'}
+          label="Semis & 3rd / Championship"
+          value={`${knockoutStageRules('semi', division.finalsRules).pointsToWin} / ${knockoutStageRules('final', division.finalsRules).pointsToWin} pts`}
+          hint="Deuce in semis and 3rd. No deuce in the Championship."
           icon={<BaubleIcon size={18} />}
           tone="lilac"
         />

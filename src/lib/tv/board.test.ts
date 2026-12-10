@@ -162,9 +162,11 @@ describe('buildTvBoard', () => {
     const [projection] = result.knockout
     const rank = (n: number) => result.standings[0].rows.find((r) => r.rank === n)!.name
     expect(projection.confirmed).toBe(false)
-    expect(projection.matches).toEqual([
-      { label: 'Semi-final 1', teamA: rank(1), teamB: rank(4), scoreA: null, scoreB: null, winner: null },
-      { label: 'Semi-final 2', teamA: rank(2), teamB: rank(3), scoreA: null, scoreB: null, winner: null },
+    expect(projection.matches.map((m) => [m.key, m.label, m.teamA, m.teamB])).toEqual([
+      ['M1', 'Semi-final 1', rank(1), rank(4)],
+      ['M2', 'Semi-final 2', rank(2), rank(3)],
+      ['FINAL', 'Championship', 'Winner of Semi-final 1', 'Winner of Semi-final 2'],
+      ['THIRD', 'Battle for 3rd', 'Loser of Semi-final 1', 'Loser of Semi-final 2'],
     ])
     expect(projection.firstOut).toBe(rank(5))
   })
@@ -175,5 +177,26 @@ describe('buildTvBoard', () => {
     expect(result.roundLabel).toBe('Round robin complete')
     expect(result.courts[0].current).toBeNull()
     expect(result.progress).toEqual({ played: 2, total: 2 })
+  })
+
+  it('names the knockout stage that is on, not "Finals" for all of them', () => {
+    const played = [match('a', 'b', 0, 'Court 1', [21, 3]), match('c', 'd', 1, 'Court 1', [21, 12])]
+    const semi = match('a', 'd', 5, 'Court 1', undefined, { stage: 'semi', bracketKey: 'M1', slotLabel: 'Semi-finals' })
+    const third = match('b', 'c', 6, 'Court 1', undefined, { stage: 'third_place', bracketKey: 'THIRD', slotLabel: "Men's Battle for 3rd" })
+    const final = match('a', 'c', 7, 'Court 1', undefined, { stage: 'final', bracketKey: 'FINAL', slotLabel: "Men's Championship" })
+
+    const semis = board([...played, semi, third, final])
+    expect(semis.roundLabel).toBe('Semi-finals')
+    expect(semis.courts[0].current?.stageLabel).toBe("Men's Doubles · Semi-final 1")
+    expect(semis.courts[0].next?.stageLabel).toBe("Men's Doubles · Battle for 3rd")
+
+    const semiDone = { ...semi, status: 'completed' as const, scoreA: 21, scoreB: 10, winnerTeamId: 'a' }
+    expect(board([...played, semiDone, third, final]).roundLabel).toBe('Battle for 3rd')
+    const thirdDone = { ...third, status: 'completed' as const, scoreA: 21, scoreB: 19, winnerTeamId: 'b' }
+    expect(board([...played, semiDone, thirdDone, final]).roundLabel).toBe('Championship')
+  })
+
+  it('leaves the stage label off round robin matches', () => {
+    expect(board([match('a', 'b', 0, 'Court 1')]).courts[0].current?.stageLabel).toBeNull()
   })
 })

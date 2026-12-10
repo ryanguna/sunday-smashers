@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { knockoutStageRules as knockoutStageRulesFn, rulesText as rulesTextFn, type StageRules as Rules } from './draw'
+import { knockoutRulesText as knockoutRulesTextFn, knockoutStageRules as knockoutStageRulesFn, rulesText as rulesTextFn, type StageRules as Rules } from './draw'
 import {
   DEFAULT_ELIMS_RULES,
   DEFAULT_FINALS_RULES,
@@ -621,19 +621,20 @@ describe('retirements count towards the standings', () => {
 describe('knockout scoring', () => {
   const finals: Rules = { pointsToWin: 21, deuce: false }
 
-  it('plays only the Championship with deuce, capped three points on', () => {
-    expect(knockoutStageRulesFn('semi', finals)).toEqual(finals)
-    expect(knockoutStageRulesFn('third_place', finals)).toEqual(finals)
-    expect(knockoutStageRulesFn('final', finals)).toEqual({ pointsToWin: 21, deuce: true, cap: 24 })
+  it('plays semi-finals and the Battle for 3rd to 21 with deuce, capped at 30', () => {
+    expect(knockoutStageRulesFn('semi', finals)).toEqual({ pointsToWin: 21, deuce: true, cap: 30 })
+    expect(knockoutStageRulesFn('third_place', finals)).toEqual({ pointsToWin: 21, deuce: true, cap: 30 })
   })
 
-  it('leaves a division alone when Settings already gives its knockout deuce', () => {
-    const own: Rules = { pointsToWin: 21, deuce: true, cap: 30 }
-    expect(knockoutStageRulesFn('final', own)).toEqual(own)
+  it('plays the Championship as one game to 30 with no deuce', () => {
+    expect(knockoutStageRulesFn('final', finals)).toEqual({ pointsToWin: 30, deuce: false })
   })
 
   it('describes the rules in words', () => {
     expect(rulesTextFn(finals)).toBe('First to 21, no deuce')
-    expect(rulesTextFn({ pointsToWin: 21, deuce: true, cap: 24 })).toBe('First to 21, deuce at 20-all, capped at 24')
+    expect(knockoutRulesTextFn('semi', finals)).toBe('First to 21, deuce at 20-all, capped at 30')
+    expect(knockoutRulesTextFn('final', finals)).toBe('First to 30, no deuce, change ends at 15')
+    // Thirty points outside a Championship says nothing about changing ends.
+    expect(rulesTextFn({ pointsToWin: 30, deuce: false })).toBe('First to 30, no deuce')
   })
 })

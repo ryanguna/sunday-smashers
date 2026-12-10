@@ -107,7 +107,7 @@ describe('howItWorksSteps', () => {
   it('quotes the configured elimination and finals targets', () => {
     const steps = howItWorksSteps([division()])
     expect(steps[0].description).toContain('first to 15 points (no deuce)')
-    expect(steps[2].description).toContain('first to 21 points (no deuce)')
+    expect(steps[2].description).toContain('first to 21 points with deuce (two clear points from 20-all, capped at 30)')
   })
 
   it('follows an organiser who changes the scoring', () => {
@@ -118,7 +118,7 @@ describe('howItWorksSteps', () => {
       }),
     ])
     expect(steps[0].description).toContain('first to 11 points')
-    expect(steps[2].description).toContain('first to 15 points (win by 2)')
+    expect(steps[2].description).toContain('first to 15 points with deuce (two clear points from 14-all, capped at 24)')
     // The seeded numbers must be gone entirely, not merely joined by new ones.
     const all = steps.map((s) => s.description).join(' ')
     expect(all).not.toContain('21')
@@ -205,7 +205,8 @@ describe('defaultRulesMarkdown', () => {
   it('falls back to the draft rules sheet before any division is published', () => {
     const markdown = defaultRulesMarkdown([])
     expect(markdown).toContain('first to 15 points (no deuce)')
-    expect(markdown).toContain('first to 21 points (no deuce)')
+    expect(markdown).toContain('first to 21 points with deuce (two clear points from 20-all, capped at 30)')
+    expect(markdown).toContain('one game, first to 30 points with no deuce, changing ends at 15')
   })
 
   it('keeps the prose rules that are not settings', () => {

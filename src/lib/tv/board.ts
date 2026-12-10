@@ -20,6 +20,8 @@ export interface BoardCourtMatch {
   time: string | null
   round: string | null
   divisionLabel: string
+  /** Set for knockout matches only, e.g. "Women's Doubles · Semi-final 1". */
+  stageLabel: string | null
   teamA: string
   teamB: string
   umpire: string | null
@@ -79,7 +81,13 @@ export interface BoardRecord {
 }
 
 export interface BoardKnockoutMatch {
+  key: 'M1' | 'M2' | 'THIRD' | 'FINAL'
   label: string
+  /** Where and when it is played, once it is on the schedule. */
+  court: string | null
+  time: string | null
+  /** True when the match has been opened in the scoring console. */
+  inPlay: boolean
   teamA: string
   teamB: string
   scoreA: number | null
@@ -145,6 +153,26 @@ function winnerSide(match: PublicMatch): 'A' | 'B' | null {
   return match.scoreA > match.scoreB ? 'A' : 'B'
 }
 
+const KNOCKOUT_LABEL: Record<NonNullable<PublicMatch['bracketKey']>, string> = {
+  M1: 'Semi-final 1',
+  M2: 'Semi-final 2',
+  THIRD: 'Battle for 3rd',
+  FINAL: 'Championship',
+}
+
+const STAGE_NAME: Partial<Record<PublicMatch['stage'], string>> = {
+  semi: 'Semi-finals',
+  third_place: 'Battle for 3rd',
+  final: 'Championship',
+}
+
+/** "Women's Doubles · Semi-final 1" for a knockout match, null in the round robin. */
+function knockoutStageLabel(match: PublicMatch, divisionLabels: Record<string, string>): string | null {
+  if (match.stage === 'elims') return null
+  const part = match.bracketKey ? KNOCKOUT_LABEL[match.bracketKey] : (STAGE_NAME[match.stage] ?? 'Knockout')
+  return [divisionLabels[match.division], part].filter(Boolean).join(' · ')
+}
+
 function toCourtMatch(match: PublicMatch, divisionLabels: Record<string, string>): BoardCourtMatch {
   const umpire = match.duties.find((d) => d.role === 'umpire_scorer' && d.playerName)
   return {
@@ -152,6 +180,7 @@ function toCourtMatch(match: PublicMatch, divisionLabels: Record<string, string>
     time: formatSlotTime(match.slotStartsAt),
     round: match.slotLabel,
     divisionLabel: divisionLabels[match.division] ?? '',
+    stageLabel: knockoutStageLabel(match, divisionLabels),
     teamA: name(match.teamA, match.sourceA),
     teamB: name(match.teamB, match.sourceB),
     umpire: umpire?.playerName ?? null,
@@ -371,7 +400,11 @@ function buildKnockout(
         const decided = match ? isMatchDecided(match.status) : false
         return [
           {
+            key,
             label: fixture.label,
+            court: match?.court ?? null,
+            time: match ? formatSlotTime(match.slotStartsAt) : null,
+            inPlay: match?.status === 'in_progress',
             teamA: fixture.teamA?.name ?? fixture.sourceA,
             teamB: fixture.teamB?.name ?? fixture.sourceB,
             scoreA: match && decided ? match.scoreA : null,
@@ -397,17 +430,25 @@ function buildKnockout(
     const at = (rank: number) => division.rows.find((row) => row.rank === rank)?.name
     const places = division.qualifyingPlaces
     if (!played || division.rows.length < places) return []
-    const pair = (label: string, a: number, b: number): BoardKnockoutMatch[] => {
+    const blank = { court: null, time: null, inPlay: false, scoreA: null, scoreB: null, winner: null }
+    const pair = (key: BoardKnockoutMatch['key'], a: number, b: number): BoardKnockoutMatch[] => {
       const teamA = at(a)
       const teamB = at(b)
       if (!teamA || !teamB) return []
-      return [{ label, teamA, teamB, scoreA: null, scoreB: null, winner: null }]
+      return [{ key, label: KNOCKOUT_LABEL[key], teamA, teamB, ...blank }]
     }
-    const matches =
+    const semis = places === 4 ? [...pair('M1', 1, 4), ...pair('M2', 2, 3)] : []
+    const matches: BoardKnockoutMatch[] =
       places === 2
-        ? pair('Final', 1, 2)
-        : places === 4
-          ? [...pair('Semi-final 1', 1, 4), ...pair('Semi-final 2', 2, 3)]
+        ? pair('FINAL', 1, 2)
+        : semis.length === 2
+          ? [
+              ...semis,
+              // The rest of the bracket, so the screen shows the whole path
+              // to the title even before a semi-final is played.
+              { key: 'FINAL', label: KNOCKOUT_LABEL.FINAL, teamA: 'Winner of Semi-final 1', teamB: 'Winner of Semi-final 2', ...blank },
+              { key: 'THIRD', label: KNOCKOUT_LABEL.THIRD, teamA: 'Loser of Semi-final 1', teamB: 'Loser of Semi-final 2', ...blank },
+            ]
           : []
     if (matches.length === 0) return []
     return [
@@ -456,7 +497,9 @@ export function buildTvBoard({ matches, standings, brackets, resultLimit = 12 }:
       : upcoming
         ? upcoming.stage === 'elims'
           ? (upcoming.slotLabel ?? 'Round robin')
-          : 'Finals'
+          : // Name the stage that is actually on. This used to say "Finals"
+            // for every knockout match, semi-finals included.
+            (STAGE_NAME[upcoming.stage] ?? 'Knockout')
         : allRoundRobinDone
           ? 'Round robin complete'
           : 'Schedule to come'
