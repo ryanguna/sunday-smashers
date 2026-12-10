@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import Image from 'next/image'
+import { Sponsors } from '@/components/Sponsors'
 import { Button, Card, CardBody, CardHeader, GradientText, SectionHeading, Snowfall } from '@/components/ui'
 import {
   GiftIcon,
@@ -325,6 +326,19 @@ export default async function HomePage() {
           <AnnouncementsStrip announcements={announcements} now={now} />
         </section>
       ) : null}
+
+      {/* ---------------------------------------------------------------- */}
+      {/* Sponsors: high on the page, straight after the hero, so nobody   */}
+      {/* has to scroll past the format to see who made the day possible.  */}
+      {/* ---------------------------------------------------------------- */}
+      <section aria-labelledby="sponsors-heading" className="relative z-10 mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <SectionHeading
+          eyebrow="Thank you"
+          title={<span id="sponsors-heading">Proudly supported by</span>}
+          description="Our sponsors make the Christmas Mini Tournament possible."
+        />
+        <Sponsors variant="feature" className="mt-6" />
+      </section>
 
       {/* ---------------------------------------------------------------- */}
       {/* Divisions                                                        */}

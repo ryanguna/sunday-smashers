@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { Sponsors } from '@/components/Sponsors'
+import { SPONSORS_HEADING } from '@/lib/sponsors'
 import { ShuttlecockIcon, HollyIcon } from '@/components/icons'
 import { formatTournamentDateLabel } from '@/lib/tournament'
 import { loadPublicTournamentConfig } from '@/lib/tournament-config'
@@ -22,6 +24,14 @@ export async function SiteFooter({ visibility }: { visibility?: SitePageVisibili
   const dateLabel = formatTournamentDateLabel(dates.tournamentDate)
   return (
     <footer className="relative z-10 mt-16 border-t border-white/60 bg-frost-glass">
+      <div className="border-b border-white/60 px-4 py-6 sm:px-6">
+        <div className="mx-auto max-w-3xl">
+          <p className="mb-3 text-center text-xs font-bold uppercase tracking-widest text-[var(--color-ink-soft)]">
+            {SPONSORS_HEADING}
+          </p>
+          <Sponsors variant="footer" />
+        </div>
+      </div>
       <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 sm:px-6 md:flex-row md:justify-between">
         <div className="max-w-sm">
           <div className="flex items-center gap-2">

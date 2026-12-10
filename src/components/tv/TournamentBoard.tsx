@@ -1,5 +1,6 @@
 'use client'
 
+import { Sponsors } from '@/components/Sponsors'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -37,7 +38,7 @@ const REFRESH_MS = 20_000
 /** How long each scene stays up. */
 const SCENE_MS = 15_000
 
-export type SceneKey = 'standings' | 'results' | 'records' | 'knockout'
+export type SceneKey = 'standings' | 'results' | 'records' | 'knockout' | 'sponsors'
 
 export interface TournamentBoardProps {
   board: TvBoard
@@ -293,6 +294,17 @@ function KnockoutScene({ knockout }: { knockout: readonly BoardKnockout[] }) {
   )
 }
 
+function SponsorsScene() {
+  return (
+    <div className="flex h-full flex-col">
+      <PanelTitle aside="Thank you for making today possible">Proudly supported by</PanelTitle>
+      <div className="min-h-0 flex-1">
+        <Sponsors variant="tv" />
+      </div>
+    </div>
+  )
+}
+
 /**
  * The hall TV: what is on each court, and a rotating panel of standings,
  * results, records and the knockout picture.
@@ -314,6 +326,8 @@ export function TournamentBoard({ board, dateLabel, fixedScene = null }: Tournam
     if (board.results.length > 0) list.push('results')
     if (board.knockout.length > 0) list.push('knockout')
     if (board.records.length > 0) list.push('records')
+    // Always in the rotation, so the sponsors are on the hall screen all day.
+    list.push('sponsors')
     return list
   }, [board.results.length, board.knockout.length, board.records.length])
 
@@ -398,6 +412,7 @@ export function TournamentBoard({ board, dateLabel, fixedScene = null }: Tournam
             {scene === 'results' && <ResultsScene results={board.results} />}
             {scene === 'records' && <RecordsScene records={board.records} />}
             {scene === 'knockout' && <KnockoutScene knockout={board.knockout} />}
+            {scene === 'sponsors' && <SponsorsScene />}
           </div>
         </section>
       </div>
