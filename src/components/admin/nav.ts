@@ -87,6 +87,13 @@ export const ADMIN_NAV: AdminNavItem[] = [
     group: 'Overview',
   },
   {
+    href: '/admin/runbook',
+    label: 'Runbook',
+    description: 'What each organiser does on the day, step by step in pictures.',
+    icon: SparkleIcon,
+    group: 'Tournament day',
+  },
+  {
     href: '/admin/draw',
     label: 'Draw',
     description: 'Generate the round robin and knockout bracket.',
