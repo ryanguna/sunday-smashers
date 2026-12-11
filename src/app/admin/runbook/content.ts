@@ -235,24 +235,14 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
         ]
       },
       {
-        "title": "If the system refuses the score",
+        "title": "Hard stop scores, and scores the system refuses",
         "text": [
-          "It refuses anything that is not a finished game, such as 20 to 18 or 22 to 20, and says why on the card. Check the slip with the umpire. Only if the director says the game really ended short, press ",
+          "A score where nobody reached 21, such as 17 to 14, is a hard stop. The card says so and shows a ",
           {
-            "b": "More"
+            "b": "Hard stop"
           },
-          " and tick ",
-          {
-            "b": "Stopped early"
-          },
-          "."
-        ],
-        "image": {
-          "src": "/runbook/08-result-refused.png",
-          "alt": "The Stopped early tick box shown when a score is short of the target",
-          "width": 780,
-          "height": 1071
-        }
+          " button. Check the slip shows the same score, then press it. The system still refuses a draw and any score that cannot happen, such as 22 to 20 with no deuce. For those, check the slip with the umpire."
+        ]
       },
       {
         "title": "No-show, withdrawal or injury",
@@ -526,7 +516,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "b": "Place 8 knockout matches"
           },
-          ". Check the grid: semi-finals on Courts 1 to 4, then everything on Court 1: Women’s Battle for 3rd, Men’s Battle for 3rd, Women’s Championship, Men’s Championship. On Plan A the semi-finals start at 3:15 pm and the last final ends at 5:00 pm. On Plan B they start at 3:45 pm and end at 5:30 pm. Semi-finals and the Battle for 3rd are first to 21 with deuce: at 20-all a pair needs a two-point lead, and at 29-all the next point wins. The Championship is first to 30 with no deuce, and the pairs change ends at 15. Then press ",
+          ". Check the grid: semi-finals on Courts 1 to 4, then both Battle for 3rd games at the same time on Courts 2 and 3, Women’s on Court 2. Court 1 is kept clear for the Women’s Championship, then the Men’s Championship. On Plan B the semi-finals start at 3:45 pm, the Battle for 3rd at 4:00 pm, the Women’s Championship at 4:15 pm and the Men’s Championship at 4:45 pm, ending at 5:15 pm. Plan A is 30 minutes earlier throughout. Semi-finals and the Battle for 3rd are first to 21 with deuce: at 20-all a pair needs a two-point lead, and at 29-all the next point wins. The Championship is first to 30 with no deuce, and the pairs change ends at 15. Then press ",
           {
             "b": "Publish"
           },
@@ -651,7 +641,7 @@ export const RUNBOOK_PROBLEMS: ReadonlyArray<readonly [string, string, string]> 
   ],
   [
     "Too far behind to finish",
-    "The committee votes on a time limit per game. The desk then ticks Stopped early on each short score. A lower target such as 15 needs a change to the system first.",
+    "The hard stop already ends every round robin game at 13 minutes. If the day still slips, the cause is the change-over: call the next pairs to stand by before each stop. A lower target such as 15 needs a change to the system first.",
     "Director"
   ],
   [

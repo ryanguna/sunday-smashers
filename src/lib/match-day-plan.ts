@@ -163,20 +163,20 @@ export function planStartByMatch(
 // Knockout program
 // ---------------------------------------------------------------------------
 
-export type KnockoutSlotKey = 'semi' | 'third_w' | 'third_m' | 'final_w' | 'final_m'
+export type KnockoutSlotKey = 'semi' | 'third' | 'final_w' | 'final_m'
 
 /**
  * The committee's knockout running order, in minutes after the semi-finals
  * start. The same on both plans: only the start moves. Semi-finals play on
- * four courts at once. Everything after is one match at a time on one court,
- * Women's before Men's.
+ * four courts at once. Both Battle for 3rd games then play at the same time.
+ * The Championships follow one at a time, Women's before Men's. This is the
+ * program on the committee's printed poster.
  */
 export const KNOCKOUT_PROGRAM: readonly { key: KnockoutSlotKey; label: string; offset: number; minutes: number }[] = [
   { key: 'semi', label: 'Semi-finals', offset: 0, minutes: 15 },
-  { key: 'third_w', label: "Women's Battle for 3rd", offset: 15, minutes: 15 },
-  { key: 'third_m', label: "Men's Battle for 3rd", offset: 30, minutes: 15 },
-  { key: 'final_w', label: "Women's Championship", offset: 45, minutes: 30 },
-  { key: 'final_m', label: "Men's Championship", offset: 75, minutes: 30 },
+  { key: 'third', label: 'Battle for 3rd', offset: 15, minutes: 15 },
+  { key: 'final_w', label: "Women's Championship", offset: 30, minutes: 30 },
+  { key: 'final_m', label: "Men's Championship", offset: 60, minutes: 30 },
 ]
 
 /**
@@ -188,7 +188,7 @@ export function knockoutSlotKey(label: string | null | undefined): KnockoutSlotK
   const womens = /women|ladies/i.test(label)
   const named = womens || /men/i.test(label)
   if (/semi/i.test(label)) return 'semi'
-  if (/3rd|third/i.test(label)) return named ? (womens ? 'third_w' : 'third_m') : null
+  if (/3rd|third/i.test(label)) return 'third'
   if (/championship|final/i.test(label)) return named ? (womens ? 'final_w' : 'final_m') : null
   return null
 }

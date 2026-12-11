@@ -127,7 +127,12 @@ export function missingSlips(rounds: readonly DeskRound[]): MissingSlip[] {
 
 export type QuickResult =
   | { ok: true; patch: MatchResultPatch; summary: string }
-  | { ok: false; errors: string[] }
+  /**
+   * `short` is true when the only thing wrong is that nobody reached the
+   * target. That is a real score under the hard stop rule, so the card offers
+   * to save it as one.
+   */
+  | { ok: false; errors: string[]; short?: boolean }
 
 /** Whole number from a score box, or null when it is empty or not a number. */
 export function parseScore(text: string): number | null {
@@ -141,10 +146,18 @@ export function parseScore(text: string): number | null {
  *
  * It goes through the same validation as the full result window, so the desk
  * view cannot save anything that window would refuse. The winner is the pair
- * with the higher score. Anything else (a forfeit, a game stopped early) is
- * sent to the full window instead.
+ * with the higher score. A forfeit or a correction goes to the full window.
+ *
+ * `hardStop` saves a score where nobody reached the target: the committee's
+ * rule stops every game at its time limit, whatever the score. It is a second,
+ * deliberate press, so a mistyped 12 for 21 is still caught first.
  */
-export function quickResult(row: AdminMatchRow, scoreAText: string, scoreBText: string): QuickResult {
+export function quickResult(
+  row: AdminMatchRow,
+  scoreAText: string,
+  scoreBText: string,
+  { hardStop = false }: { hardStop?: boolean } = {},
+): QuickResult {
   const scoreA = parseScore(scoreAText)
   const scoreB = parseScore(scoreBText)
   if (scoreA === null || scoreB === null) {
@@ -157,14 +170,16 @@ export function quickResult(row: AdminMatchRow, scoreAText: string, scoreBText: 
     winner: suggestWinner(scoreA, scoreB),
     offender: null,
     reason: '',
-    stoppedEarly: false,
+    stoppedEarly: hardStop,
   }
   const validation = validateResult(row, draft)
   if (!validation.ok) {
+    const short = !hardStop && validateResult(row, { ...draft, stoppedEarly: true }).ok
     return {
       ok: false,
+      short,
       errors: validation.errors.map((error) =>
-        error.replace('tick "stopped early" if the game ended on time', 'use More if the game was stopped early'),
+        error.replace('Check the slip, or tick "stopped early" if the game ended on time.', 'Check the slip. If the hard stop ended it, press Hard stop.'),
       ),
     }
   }
@@ -173,5 +188,6 @@ export function quickResult(row: AdminMatchRow, scoreAText: string, scoreBText: 
   if (patch.score_a !== scoreA || patch.score_b !== scoreB) {
     return { ok: false, errors: ['That score is outside what this match can produce. Check the slip.'] }
   }
-  return { ok: true, patch, summary: summariseResult(row, patch) }
+  const summary = summariseResult(row, patch)
+  return { ok: true, patch, summary: hardStop ? `${summary} (hard stop)` : summary }
 }
