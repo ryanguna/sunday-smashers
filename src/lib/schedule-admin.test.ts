@@ -990,9 +990,9 @@ describe('placeKnockout', () => {
       ms2: { courtId: 'c2', slotId: 'semi' },
       ws1: { courtId: 'c3', slotId: 'semi' },
       ws2: { courtId: 'c4', slotId: 'semi' },
-      // Court 1 is kept clear for the Championship that follows.
+      // As on the committee's playoffs poster.
+      m3: { courtId: 'c1', slotId: 'third' },
       w3: { courtId: 'c2', slotId: 'third' },
-      m3: { courtId: 'c3', slotId: 'third' },
       wf: { courtId: 'c1', slotId: 'wfinal' },
       mf: { courtId: 'c1', slotId: 'mfinal' },
     })
