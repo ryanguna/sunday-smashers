@@ -94,20 +94,18 @@ describe('knockout program', () => {
   it('follows the committee program on Plan A', () => {
     expect(clock('A')).toEqual([
       'semi 3:15pm-3:30pm',
-      'third_w 3:30pm-3:45pm',
-      'third_m 3:45pm-4:00pm',
-      'final_w 4:00pm-4:30pm',
-      'final_m 4:30pm-5:00pm',
+      'third 3:30pm-3:45pm',
+      'final_w 3:45pm-4:15pm',
+      'final_m 4:15pm-4:45pm',
     ])
   })
 
-  it('starts half an hour later on Plan B', () => {
+  it('starts half an hour later on Plan B, matching the printed program', () => {
     expect(clock('B')).toEqual([
       'semi 3:45pm-4:00pm',
-      'third_w 4:00pm-4:15pm',
-      'third_m 4:15pm-4:30pm',
-      'final_w 4:30pm-5:00pm',
-      'final_m 5:00pm-5:30pm',
+      'third 4:00pm-4:15pm',
+      'final_w 4:15pm-4:45pm',
+      'final_m 4:45pm-5:15pm',
     ])
   })
 
@@ -121,7 +119,7 @@ describe('knockout program', () => {
   it('reads the part of the program from a slot name', () => {
     expect(KNOCKOUT_PROGRAM.map((part) => knockoutSlotKey(part.label))).toEqual(KNOCKOUT_PROGRAM.map((part) => part.key))
     expect(knockoutSlotKey('Round robin 4')).toBeNull()
-    expect(knockoutSlotKey('Battle for 3rd')).toBeNull()
+    expect(knockoutSlotKey("Women's Battle for 3rd")).toBe('third')
     expect(knockoutSlotKey(null)).toBeNull()
   })
 })

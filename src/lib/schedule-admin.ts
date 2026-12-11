@@ -317,6 +317,10 @@ function knockoutSlotFor(match: SchedulableMatch, slots: readonly ScheduleSlot[]
  * Put every unplaced knockout match into the slot named for its stage, on the
  * lowest-numbered free court. Semi-finals go Men's then Women's. The Battle
  * for 3rd goes Women's then Men's, which is the committee's running order.
+ *
+ * When both Battle for 3rd games share one slot they skip the first court.
+ * That court hosts the Championship straight after, so a third-place game
+ * that runs over cannot hold up the final.
  * Matches already placed, and stages with no slot named for them, are left
  * alone, so this is safe to press more than once.
  */
@@ -341,7 +345,9 @@ export function placeKnockout(
   for (const match of waiting) {
     const slot = knockoutSlotFor(match, slots)
     const taken = new Set(Object.values(next).filter((p) => slot && p.slotId === slot.id).map((p) => p.courtId))
-    const court = slot ? courtOrder.find((c) => !taken.has(c.id)) : undefined
+    const sharedThird = match.stage === 'third_place' && slot !== null && !/men/i.test(slot.label) && courtOrder.length >= 3
+    const candidates = sharedThird ? courtOrder.slice(1) : courtOrder
+    const court = slot ? candidates.find((c) => !taken.has(c.id)) : undefined
     if (!slot || !court) {
       skipped += 1
       continue

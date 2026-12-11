@@ -27,6 +27,18 @@ import { DEFAULT_SITE_COPY } from '@/lib/site-copy'
 import type { PublicDivisionSummary } from '@/lib/tournament-config'
 import type { StageRulesConfig } from '@/lib/settings'
 import { CHAMPIONSHIP_CHANGE_ENDS_AT, knockoutStageRules } from '@/lib/draw'
+import { MATCH_DAY_PLANS } from '@/lib/match-day-plan'
+
+/**
+ * The hard stop: every round robin game ends at its time limit, whatever the
+ * score. The committee announced it with Plan B, whose round length is the
+ * limit. Thirty seconds of each round are for changing over.
+ */
+export const HARD_STOP_MINUTES = MATCH_DAY_PLANS.B.roundMinutes
+export const HARD_STOP_RULES: readonly string[] = [
+  `**Hard stop**: every round robin game stops when its ${HARD_STOP_MINUTES} minutes are up, whatever the score. That is ${HARD_STOP_MINUTES - 0.5} minutes to play, including a warm-up of 1 minute at most, and 30 seconds to change over.`,
+  'The score at the hard stop is final and the pair in front wins. If the scores are level, the tie is broken straight away, before the next game starts.',
+]
 
 export interface HowItWorksStep {
   step: string
@@ -136,7 +148,7 @@ export function howItWorksSteps(divisions: readonly PublicDivisionSummary[]): Ho
       title: 'Round robin',
       description: `Every pair in your division plays every other pair once, ${describeTarget(
         divisions.map((d) => d.elims),
-      )}. Ranking is by wins, with head-to-head deciding ties.`,
+      )}. A hard stop ends every game at ${HARD_STOP_MINUTES} minutes, whatever the score. Ranking is by wins, with head-to-head deciding ties.`,
     },
   ]
 
@@ -256,6 +268,7 @@ export function defaultRulesMarkdown(
     '',
     '- Single round robin — every pair plays every other pair in their pool exactly once.',
     `- Games are played ${elims}.`,
+    ...HARD_STOP_RULES.map((rule) => `- ${rule}`),
     '- Ranking is by number of **wins**; ties are broken by **head-to-head** result (or a mini league / point difference / points scored for 3+ way ties).',
     '',
     ...knockout,

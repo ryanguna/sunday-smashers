@@ -109,8 +109,23 @@ describe('quickResult', () => {
     expect(quickResult(match, '21', '21').ok).toBe(false)
     const short = quickResult(match, '20', '18')
     expect(short.ok).toBe(false)
-    if (!short.ok) expect(short.errors.join(' ')).toContain('use More')
-    expect(quickResult(match, '22', '20').ok).toBe(false)
+    if (!short.ok) {
+      expect(short.short).toBe(true)
+      expect(short.errors.join(' ')).toContain('press Hard stop')
+    }
+    const over = quickResult(match, '22', '20')
+    expect(over.ok).toBe(false)
+    if (!over.ok) expect(over.short).toBe(false)
+  })
+
+  it('saves a short score as a hard stop, but never a draw or an impossible score', () => {
+    const stopped = quickResult(match, '17', '14', { hardStop: true })
+    expect(stopped.ok).toBe(true)
+    if (!stopped.ok) return
+    expect(stopped.patch).toMatchObject({ status: 'completed', score_a: 17, score_b: 14, winner_team_id: 'm1-a' })
+    expect(stopped.summary).toContain('(hard stop)')
+    expect(quickResult(match, '15', '15', { hardStop: true }).ok).toBe(false)
+    expect(quickResult(match, '22', '20', { hardStop: true }).ok).toBe(false)
   })
 
   it('refuses a match whose pairs are not decided yet', () => {

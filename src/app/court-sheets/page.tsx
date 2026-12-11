@@ -314,7 +314,10 @@ function ResultSlip({
           })}
         </tbody>
       </table>
-      <p className={styles.small}>Tick the winner. Write each pair&rsquo;s final score in its box.</p>
+      <p className={styles.small}>
+        Tick the winner. Write each pair&rsquo;s final score in its box.
+        {match.stage === 'elims' && <> At a hard stop, write the score as it stands.</>}
+      </p>
 
       <p className={cn(styles.small, 'mt-1.5')}>
         {o.umpireAndScoresheet ? (

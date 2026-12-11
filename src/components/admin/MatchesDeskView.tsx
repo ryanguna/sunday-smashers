@@ -67,9 +67,8 @@ function CourtCard({
   const bothTyped = parseScore(scoreA) !== null && parseScore(scoreB) !== null
   const preview = bothTyped ? quickResult(row, scoreA, scoreB) : null
 
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    const result = quickResult(row, scoreA, scoreB)
+  async function save(hardStop: boolean) {
+    const result = quickResult(row, scoreA, scoreB, { hardStop })
     if (!result.ok) {
       setErrors(result.errors)
       return
@@ -80,6 +79,12 @@ function CourtCard({
     setSaving(false)
     if (saved) setJustSaved(true)
   }
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    void save(false)
+  }
+  // Nobody reached the target, and nothing else is wrong with the score.
+  const short = preview !== null && !preview.ok && preview.short === true
   const settling = justSaved && !decided
 
   const sides = [
@@ -177,6 +182,18 @@ function CourtCard({
             className="rounded-full bg-[var(--color-brand-pink-dark)] px-5 py-1.5 text-sm font-extrabold text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-plum)] disabled:opacity-40"
           >
             {saving ? 'Saving' : 'Save'}
+          </button>
+        )}
+        {short && !decided && !cancelled && !settling && (
+          // The hard stop rule ends a game at its time limit, so a short
+          // score is common. One deliberate press saves it from the card.
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void save(true)}
+            className="rounded-full border-2 border-[var(--color-warn)] bg-white px-4 py-1.5 text-sm font-extrabold text-[var(--color-warn)] hover:bg-[var(--color-frost)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-plum)] disabled:opacity-40"
+          >
+            Hard stop
           </button>
         )}
         <button type="button" className={quietButton} onClick={() => onEditResult(row)}>

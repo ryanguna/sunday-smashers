@@ -186,6 +186,13 @@ describe('defaultRulesMarkdown', () => {
     expect(markdown).toContain('first to 15 or 21 points (no deuce) depending on your division')
   })
 
+  it('states the hard stop in the round robin rules', () => {
+    const markdown = defaultRulesMarkdown([division()])
+    expect(markdown).toContain('every round robin game stops when its 13 minutes are up')
+    expect(markdown).toContain('12.5 minutes to play')
+    expect(howItWorksSteps([division()])[0].description).toContain('A hard stop ends every game at 13 minutes')
+  })
+
   it('follows the qualifying places into the semi final pairings', () => {
     const markdown = defaultRulesMarkdown([division({ qualifyingPlaces: 4 })])
     expect(markdown).toContain('M1 = Rank 1 vs Rank 4, M2 = Rank 2 vs Rank 3')
@@ -221,7 +228,8 @@ describe('defaultRulesMarkdown', () => {
     // when a round robin starts running late.
     expect(defaultRulesMarkdown([division()], 2)).toContain('**2 minutes**')
     expect(defaultRulesMarkdown([division()], 5)).toContain('**5 minutes**')
-    expect(defaultRulesMarkdown([division()], 5)).not.toContain('3 minutes')
+    // Bold, so the hard stop's "13 minutes" is not mistaken for it.
+    expect(defaultRulesMarkdown([division()], 5)).not.toContain('**3 minutes**')
   })
 
   it('does not write "1 minutes" on a page published as final', () => {
