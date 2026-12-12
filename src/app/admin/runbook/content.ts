@@ -40,7 +40,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "b": "Match day plan"
           },
-          " card. Green means in use. For Plan A, do nothing. For Plan B, press ",
+          " card. Green means in use. It should already show Plan B in green, so do nothing. The picture shows the card before the switch. Only if it shows Plan A, press ",
           {
             "b": "Switch to Plan B"
           },
@@ -54,7 +54,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
         }
       },
       {
-        "title": "Confirm",
+        "title": "Confirm, only if you had to switch",
         "text": [
           "Press ",
           {
@@ -528,7 +528,11 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "b": "Publish"
           },
-          ". Place all 8 at once. The finals show TBC until the semi-finals are in."
+          ", then ",
+          {
+            "b": "Publish schedule"
+          },
+          " to confirm. Place all 8 at once. The Battle for 3rd and Championship show placeholders such as Loser of M1 until the semi-finals are in."
         ]
       },
       {
@@ -579,7 +583,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
 export const RUNBOOK_PROBLEMS: ReadonlyArray<readonly [string, string, string]> = [
   [
     "A practice run is finished and the test results need clearing",
-    "In Admin, Schedule, open Practice reset at the bottom of the Match day plan card. Pick Plan A or Plan B, type RESET and press the button. It clears all results, the knockout matches and the placings. It switches itself off on tournament day.",
+    "In Admin, Schedule, open Practice reset at the bottom of the Match day plan card. Pick the plan, type RESET and press the button. It clears all results, the knockout matches and the placings. It is switched off on tournament day, so on the day a wrong result is fixed one match at a time with Correct.",
     "System admin"
   ],
   [
