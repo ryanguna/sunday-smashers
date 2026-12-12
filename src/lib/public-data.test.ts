@@ -360,3 +360,13 @@ describe('matchRowToPublic', () => {
     expect(groupMatchesByCourt([late, early])[0].matches.map((m) => m.id)).toEqual(['early', 'late'])
   })
 })
+
+describe('knockoutSource', () => {
+  it('names the semi-final an undecided side comes from', async () => {
+    const { knockoutSource } = await import('./public-data')
+    expect(knockoutSource('THIRD', 1)).toBe('Loser of Semi-final 1')
+    expect(knockoutSource('FINAL', 2)).toBe('Winner of Semi-final 2')
+    expect(knockoutSource('M1', 1)).toBeNull()
+    expect(knockoutSource(null, 1)).toBeNull()
+  })
+})

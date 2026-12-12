@@ -183,10 +183,10 @@ function divisionRules(division: DivisionRow): {
 }
 
 function isDecided(status: MatchRow['status']): boolean {
-  return status === 'completed' || status === 'forfeited' || status === 'walkover'
+  return status === 'completed' || status === 'forfeited' || status === 'walkover' || status === 'retired'
 }
 
-function toPlayed(row: MatchRow): PlayedMatch | null {
+export function toPlayed(row: MatchRow): PlayedMatch | null {
   if (!row.team_a_id || !row.team_b_id || !isDecided(row.status)) return null
   return {
     teamA: row.team_a_id,
@@ -194,6 +194,11 @@ function toPlayed(row: MatchRow): PlayedMatch | null {
     pointsA: row.score_a,
     pointsB: row.score_b,
     forfeitedBy: row.forfeited_by_team_id ?? null,
+    // A game ended by the hard stop (or a retirement) has a score short of the
+    // target, so the score alone cannot decide it. Without the recorded winner
+    // the match was dropped from this page's ranking, the one that picks the
+    // semi-finalists, while the public standings counted it.
+    winner: row.winner_team_id ?? null,
   }
 }
 

@@ -39,7 +39,9 @@ export function MatchDayPlanCard({
   const [switchedTo, setSwitchedTo] = useState<PlanKey | null>(null)
   const current = switchedTo ?? active
 
-  const [resetPlan, setResetPlan] = useState<PlanKey>('A')
+  // Start on the plan in use: defaulting to Plan A made it one click to reset
+  // the day onto the wrong clock.
+  const [resetPlan, setResetPlan] = useState<PlanKey>(active ?? 'A')
   const [resetWord, setResetWord] = useState('')
   const canReset = practiceResetAllowed(day)
 

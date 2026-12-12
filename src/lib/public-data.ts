@@ -588,8 +588,8 @@ export function matchRowToPublic(
     slotStartsAt: slot?.starts_at ?? null,
     teamA: m.team_a_id ? (teamsById.get(m.team_a_id) ?? null) : null,
     teamB: m.team_b_id ? (teamsById.get(m.team_b_id) ?? null) : null,
-    sourceA: null,
-    sourceB: null,
+    sourceA: m.team_a_id ? null : knockoutSource(m.bracket_key, 1),
+    sourceB: m.team_b_id ? null : knockoutSource(m.bracket_key, 2),
     status,
     resultDisputed,
     scoreA: m.score_a,
@@ -945,6 +945,17 @@ export function isMatchDecided(status: PublicMatchStatus): boolean {
  */
 export function showsScore(status: PublicMatchStatus): boolean {
   return status === 'in_progress' || isMatchDecided(status)
+}
+
+/**
+ * Who will fill an undecided side of the Battle for 3rd or the Championship.
+ * The database holds no placeholder text, so without this every public page
+ * showed "TBC v TBC" for those matches until the semi-finals were in.
+ */
+export function knockoutSource(bracketKey: string | null | undefined, semi: 1 | 2): string | null {
+  if (bracketKey === 'THIRD') return `Loser of Semi-final ${semi}`
+  if (bracketKey === 'FINAL') return `Winner of Semi-final ${semi}`
+  return null
 }
 
 /** Renders a team's display name, or its knockout placeholder source when not yet decided. */

@@ -62,7 +62,7 @@ export const DEFAULT_AWARD_DEFINITIONS: AwardDefinition[] = [
   {
     key: 'champion',
     label: 'Champions',
-    blurb: 'Won the Championship — first to 21, no deuce, no mercy.',
+    blurb: 'Won the Championship: first to 30, no deuce, no mercy.',
     category: 'placing',
     scope: 'team',
     dbType: 'champion',
