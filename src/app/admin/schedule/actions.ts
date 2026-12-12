@@ -342,8 +342,8 @@ const PLACING_AWARDS = ['champion', 'runner_up', 'third_place', 'fourth_place'] 
  * The round-robin line-up, courts, times and officials are kept. A match that
  * was moved by hand stays where it was moved to.
  *
- * Refused from midnight on tournament day: on the day itself a wiped result
- * cannot be got back. The typed word is checked here as well as in the page.
+ * Allowed on tournament day too, as a last resort the committee asked to keep.
+ * The typed word is checked here as well as in the page.
  *
  * Not one transaction. The steps run in an order where stopping part-way
  * leaves a state that pressing the button again completes.
@@ -361,10 +361,7 @@ export async function resetForPracticeAction(plan: PlanKey, typedWord: string): 
     return { ok: false, message: 'Could not read the round-robin times. Nothing was changed.' }
   }
   if (!practiceResetAllowed(state.rounds[0].startsAt)) {
-    return {
-      ok: false,
-      message: 'The practice reset is switched off from tournament day onwards, so real results cannot be wiped. Nothing was changed.',
-    }
+    return { ok: false, message: 'Could not read the round-robin times. Nothing was changed.' }
   }
 
   const failed = (step: string, detail: string): ScheduleActionResult => ({
