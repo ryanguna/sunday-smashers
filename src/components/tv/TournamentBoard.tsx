@@ -16,6 +16,7 @@ import type {
 } from '@/lib/tv/board'
 import { SparkleIcon, TrophyIcon } from '@/components/icons'
 import { cn } from '@/lib/cn'
+import { memeForTurn, TV_MEMES, type TvMeme } from '@/lib/tv/memes'
 
 /**
  * Light theme. The hall is bright and the board is read from across the room,
@@ -39,7 +40,7 @@ const REFRESH_MS = 20_000
 /** How long each scene stays up. */
 const SCENE_MS = 15_000
 
-export type SceneKey = 'standings' | 'results' | 'records' | 'knockout' | 'podium' | 'sponsors'
+export type SceneKey = 'standings' | 'results' | 'records' | 'knockout' | 'podium' | 'sponsors' | 'memes'
 
 export interface TournamentBoardProps {
   board: TvBoard
@@ -467,6 +468,34 @@ function SponsorsScene() {
 }
 
 /**
+ * A bit of fun between the serious slides: one meme, as large as the panel
+ * allows. The next one is fetched quietly so it is ready for its turn.
+ */
+function MemeScene({ meme, next }: { meme: TvMeme; next: TvMeme | null }) {
+  return (
+    <div className="flex h-full flex-col">
+      <PanelTitle aside="Just for laughs">Meme break</PanelTitle>
+      <div className="relative min-h-0 flex-1">
+        {/* Plain <img>: the files are already sized for the screen, and the TV
+            must not wait on the image optimiser between slides. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={meme.src}
+          alt=""
+          width={meme.width}
+          height={meme.height}
+          className="absolute inset-0 m-auto h-full w-full rounded-[calc(0.8*var(--u))] object-contain"
+        />
+        {next && next.src !== meme.src && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={next.src} alt="" aria-hidden="true" className="hidden" />
+        )}
+      </div>
+    </div>
+  )
+}
+
+/**
  * The hall TV: what is on each court, and a rotating panel of standings,
  * results, records and the knockout picture.
  *
@@ -499,16 +528,25 @@ export function TournamentBoard({ board, dateLabel, fixedScene = null }: Tournam
     }
     // Always in the rotation, so the sponsors are on the hall screen all day.
     list.push('sponsors')
+    // A meme straight after the sponsors, one per turn of the loop.
+    if (TV_MEMES.length > 0) list.push('memes')
     return list
   }, [board.results.length, board.knockout, board.records.length, board.phase])
 
   const [index, setIndex] = useState(0)
   useEffect(() => {
-    if (fixedScene || scenes.length <= 1) return
+    // A pinned scene never changes, except the meme slide, which moves on to
+    // the next meme at the same pace.
+    if ((fixedScene && fixedScene !== 'memes') || scenes.length <= 1) return
     const id = setInterval(() => setIndex((i) => i + 1), SCENE_MS)
     return () => clearInterval(id)
   }, [fixedScene, scenes.length])
-  const scene = fixedScene && scenes.includes(fixedScene) ? fixedScene : scenes[index % scenes.length]
+  const pinned = fixedScene && scenes.includes(fixedScene) ? fixedScene : null
+  const scene = pinned ?? scenes[index % scenes.length]
+  // One meme per appearance of the slide: count the full loops so far. When
+  // the slide is pinned, every tick is an appearance.
+  const memeTurn = pinned === 'memes' ? index : Math.floor(index / scenes.length)
+  const meme = memeForTurn(memeTurn)
 
   const { played, total } = board.progress
 
@@ -605,6 +643,7 @@ export function TournamentBoard({ board, dateLabel, fixedScene = null }: Tournam
             {scene === 'knockout' && <KnockoutScene knockout={board.knockout} />}
             {scene === 'podium' && <PodiumScene knockout={board.knockout} />}
             {scene === 'sponsors' && <SponsorsScene />}
+            {scene === 'memes' && meme && <MemeScene meme={meme} next={memeForTurn(memeTurn + 1)} />}
           </div>
         </section>
       </div>

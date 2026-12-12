@@ -336,7 +336,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "b": "Knockout bracket"
           },
-          " joins once a division has its first result. A slide with nothing to show is skipped. With all five, the loop takes 75 seconds. The sponsors' logos also stay along the bottom of the screen all day."
+          " joins once a division has its first result. A slide with nothing to show is skipped. A meme slide follows the sponsors slide and shows one meme each time, working through the set in order. With all six, the loop takes 90 seconds. The sponsors' logos also stay along the bottom of the screen all day."
         ]
       },
       {
@@ -406,11 +406,19 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
           {
             "c": "/tv?scene=results"
           },
-          " or ",
+          ", ",
           {
             "c": "/tv?scene=records"
           },
-          ". Use the sponsors one during a break or the awarding. Open plain ",
+          ", ",
+          {
+            "c": "/tv?scene=podium"
+          },
+          " or ",
+          {
+            "c": "/tv?scene=memes"
+          },
+          ". Use the sponsors one during a break and the podium one for the awarding. The memes one changes meme every 15 seconds. Open plain ",
           {
             "c": "/tv"
           },
