@@ -7,7 +7,7 @@ import { Badge, Button } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import { MATCH_DAY_PLANS, PLAN_KEYS, planKnockoutTimes, planRoundTimes, type PlanKey } from '@/lib/match-day-plan'
 import { formatSlotTime } from '@/lib/results-view'
-import { PRACTICE_RESET_WORD, practiceResetAllowed } from '@/lib/practice-reset'
+import { PRACTICE_RESET_WORD, isTournamentDayOrLater, practiceResetAllowed } from '@/lib/practice-reset'
 import { resetForPracticeAction, switchMatchDayPlanAction } from '@/app/admin/schedule/actions'
 
 /**
@@ -44,6 +44,7 @@ export function MatchDayPlanCard({
   const [resetPlan, setResetPlan] = useState<PlanKey>(active ?? 'A')
   const [resetWord, setResetWord] = useState('')
   const canReset = practiceResetAllowed(day)
+  const onTheDay = isTournamentDayOrLater(day)
 
   function reset() {
     startTransition(async () => {
@@ -187,11 +188,16 @@ export function MatchDayPlanCard({
         {canReset ? (
           <div className="mt-2 flex flex-col gap-2">
             <p className="text-[var(--color-ink-soft)]">
-              For rehearsals before the day. It clears every result, removes the knockout matches and the
-              placings, and puts the round robin on the plan you pick. The line-up, courts, times and officials
-              stay as they are. A match you moved by hand stays where you moved it. This cannot be undone, and it
-              switches itself off on tournament day.
+              For rehearsals, and a last resort on the day. It clears every result, removes the knockout matches
+              and the placings, and puts the round robin on the plan you pick. The line-up, courts, times and
+              officials stay as they are. A match you moved by hand stays where you moved it. This cannot be undone.
             </p>
+            {onTheDay && (
+              <p className="font-bold text-[var(--color-danger,#b91c1c)]">
+                It is tournament day. This wipes real results for every court. To fix one wrong result, use
+                Correct on that match in Admin, Matches. Only reset if the director says so.
+              </p>
+            )}
             {resultsRecorded > 0 && (
               <p className="font-semibold text-[var(--color-warn)]">
                 {resultsRecorded} round-robin {resultsRecorded === 1 ? 'result' : 'results'} will be cleared.
@@ -234,7 +240,7 @@ export function MatchDayPlanCard({
           </div>
         ) : (
           <p className="mt-2 text-[var(--color-ink-soft)]">
-            Switched off. From tournament day onwards results are real, so this cannot be used.
+            Not available: the round-robin times could not be read. Reload the page.
           </p>
         )}
       </details>

@@ -583,7 +583,7 @@ export const RUNBOOK_FLOWS: readonly RunbookFlow[] = [
 export const RUNBOOK_PROBLEMS: ReadonlyArray<readonly [string, string, string]> = [
   [
     "A practice run is finished and the test results need clearing",
-    "In Admin, Schedule, open Practice reset at the bottom of the Match day plan card. Pick the plan, type RESET and press the button. It clears all results, the knockout matches and the placings. It is switched off on tournament day, so on the day a wrong result is fixed one match at a time with Correct.",
+    "In Admin, Schedule, open Practice reset at the bottom of the Match day plan card. Pick the plan, type RESET and press the button. It clears all results, the knockout matches and the placings. It also works on tournament day as a last resort, and it wipes every result, so only the director decides. To fix one wrong result, use Correct on that match.",
     "System admin"
   ],
   [
